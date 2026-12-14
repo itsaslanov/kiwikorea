@@ -140,7 +140,3 @@ src/
 prisma/                Schema, migrations, seed
 docs/                  Design map, design tokens, Figma specs, setup guides
 ```
-
-## Credits
-
-Brand name "Kiwi" and the kiwikorea.com domain by Shakhboz Shukhratov ([@SH-Shukhratov](https://github.com/SH-Shukhratov)).
