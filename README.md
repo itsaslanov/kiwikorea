@@ -156,3 +156,8 @@ npm run test:watch  # re-run on save
 ```
 
 Unit tests (Vitest) cover the pure logic: login redirect safety (open redirect protection), listing form validation, feed filters, photo key ownership, price and time formatting, and device names. GitHub Actions runs lint and tests on every push and pull request.
+
+## License
+
+© 2026 Azizbek Aslanov. All rights reserved.
+The source is public for portfolio review only.
