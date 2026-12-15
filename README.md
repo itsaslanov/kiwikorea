@@ -5,6 +5,13 @@
 <h1 align="center">Kiwi</h1>
 
 <p align="center">
+  <a href="https://github.com/itsaslanov/kiwi/actions/workflows/ci.yml"><img src="https://github.com/itsaslanov/kiwi/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
+  <img src="https://img.shields.io/badge/Next.js-16-black?logo=nextdotjs" alt="Next.js 16" />
+  <img src="https://img.shields.io/badge/Prisma-7-2D3748?logo=prisma" alt="Prisma 7" />
+  <img src="https://img.shields.io/badge/PostgreSQL-4169E1?logo=postgresql&logoColor=white" alt="PostgreSQL" />
+</p>
+
+<p align="center">
   Buy and sell secondhand items with foreigners living in Korea.<br />
   <a href="https://kiwikorea.com"><strong>kiwikorea.com</strong></a>
 </p>
@@ -140,3 +147,12 @@ src/
 prisma/                Schema, migrations, seed
 docs/                  Design map, design tokens, Figma specs, setup guides
 ```
+
+## Testing
+
+```bash
+npm test            # run the unit tests once
+npm run test:watch  # re-run on save
+```
+
+Unit tests (Vitest) cover the pure logic: login redirect safety (open redirect protection), listing form validation, feed filters, photo key ownership, price and time formatting, and device names. GitHub Actions runs lint and tests on every push and pull request.

@@ -1,7 +1,10 @@
 // Where to go after login. Only relative paths like "/listings/new" are allowed,
 // never "//evil.com" or "https://…" (prevents open redirects).
+// Browsers read "\" as "/" and drop tabs and newlines inside URLs, so "/\evil.com" and
+// "/<tab>/evil.com" would also turn into "//evil.com": backslashes and control characters are refused.
 export function safeReturnTo(value: string | null | undefined, fallback = "/") {
-  return value && value.startsWith("/") && !value.startsWith("//") ? value : fallback;
+  if (!value || !value.startsWith("/") || value.startsWith("//")) return fallback;
+  return /[\\\x00-\x1f\x7f]/.test(value) ? fallback : value;
 }
 
 // Pages that send guests to /login (keep in sync with the matcher in src/proxy.ts, which must stay a literal).
