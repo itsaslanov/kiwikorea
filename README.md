@@ -113,8 +113,6 @@ See [`.env.example`](.env.example) for the full list. The important ones:
 | `CRON_SECRET` | yes (production) | Protects the nightly purge route |
 | `DEV_LOGIN_CODES` | optional | Local only: prints sign-in codes in the terminal instead of emailing them |
 
-Setup guides for the outside services are in [`docs/`](docs).
-
 ## Scripts
 
 | Command | What it does |
@@ -145,7 +143,6 @@ src/
   config/site.ts       Brand name, test mode, legal details
   proxy.ts             Login redirects
 prisma/                Schema, migrations, seed
-docs/                  Design map, design tokens, Figma specs, setup guides
 ```
 
 ## Testing
