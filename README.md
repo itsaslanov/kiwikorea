@@ -40,6 +40,7 @@ Kiwi is a Karrot-style secondhand marketplace for foreigners in Korea, in Englis
 - Sign in with Kakao, Google, or a 6-digit email code. No passwords
 - Selling requires a linked Kakao account, which also shows the verified badge
 - Report listings, users and messages, and block users in both directions
+- Safety limits: per-user rate limits on chat messages and edits, offers, new and edited listings, photo uploads, reviews and reports, with a message saying how long to wait
 - Logged-in devices list, account deletion with a grace period, and a nightly purge
 - Light and dark theme that follows the system setting
 
@@ -152,7 +153,15 @@ npm test            # run the unit tests once
 npm run test:watch  # re-run on save
 ```
 
-Unit tests (Vitest) cover the pure logic: login redirect safety (open redirect protection), listing form validation, feed filters, photo key ownership, price and time formatting, and device names. GitHub Actions runs lint and tests on every push and pull request.
+Unit tests (Vitest) cover:
+- Login redirect safety (open redirect protection)
+- Listing form validation, feed filters and photo key ownership
+- The rate limiter: limits, window reset and concurrent hits, with its SQL running on an in-process Postgres (PGlite)
+- Chat authorization: only the buyer and seller of a chat can send, offer, reply, edit, delete, mute or read in it, and offer replies are refused across a block
+- Photo uploads: only accounts that may sell get upload links, and wrong file types, oversized files and malformed requests are refused
+- Price and time formatting, and device names
+
+GitHub Actions runs lint, the tests, a typecheck and a production build (against a throwaway Postgres) on every push and pull request.
 
 ## License
 
