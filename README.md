@@ -2,7 +2,7 @@
   <img src="src/app/icon.svg" alt="Kiwi" width="72" />
 </p>
 
-<h1 align="center">Kiwi</h1>
+<h1 align="center">Kiwikorea</h1>
 
 <p align="center">
   <a href="https://github.com/itsaslanov/kiwi/actions/workflows/ci.yml"><img src="https://github.com/itsaslanov/kiwi/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
