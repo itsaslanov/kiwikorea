@@ -3,11 +3,13 @@
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import type { ListingStatus } from "@/generated/prisma/client";
+import { LINK_KAKAO_COPY } from "@/constants/auth";
 import { MY_LISTINGS_COPY } from "@/constants/listings";
 import { canSell } from "@/lib/account/kakao";
 import { notifyPriceDrop, notifyReviewRequests } from "@/lib/notifications/notify";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
+import { rateLimit } from "@/lib/rate-limit";
 import { deleteObjects, objectExists, thumbKeyFor } from "@/lib/storage";
 import { isValidArea } from "@/constants/areas";
 import { reverseGeocode } from "@/lib/maps/naver";
@@ -18,7 +20,6 @@ import { ownsPhotoKey } from "./photo-keys";
 // Listing writes. Order: validate input → check session + user status (+ ownership) → write.
 
 const SUSPENDED = "Your account is suspended, so you can't change listings.";
-const LINK_KAKAO_TO_SELL = "Link your Kakao account to start selling (Settings → Verification).";
 
 /** Every photo needs BOTH files in storage: the full image and its thumbnail (cards show the thumbnail). */
 async function photosUploaded(keys: string[]) {
@@ -62,10 +63,12 @@ export async function createListing(_prev: ListingFormState, data: FormData): Pr
 
   const userId = session.user.id;
   // Selling requires a linked Kakao account (the sell page shows "Link Kakao" first; this is the real check).
-  if (!(await canSell(userId))) return { message: LINK_KAKAO_TO_SELL, values };
+  if (!(await canSell(userId))) return { message: LINK_KAKAO_COPY.requiredToSell, values };
   if (!input.photoKeys.every((k) => ownsPhotoKey(userId, k)) || !(await photosUploaded(input.photoKeys))) {
     return { errors: { photos: "A photo didn't finish uploading. Remove it and try again." }, values };
   }
+  const limit = await rateLimit("listingCreate", { userId });
+  if (!limit.ok) return { message: limit.error, values };
   const { photoKeys, ...fields } = await withMeetSpotArea(input);
   const listing = await prisma.listing.create({
     data: { ...fields, sellerId: userId, photos: { create: photoKeys.map((key, position) => ({ key, position })) } },
@@ -100,6 +103,8 @@ export async function updateListing(listingId: string, _prev: ListingFormState, 
     return { errors: { photos: "A photo didn't finish uploading. Remove it and try again." }, values };
   }
 
+  const limit = await rateLimit("listingEdit", { userId: session.user.id });
+  if (!limit.ok) return { message: limit.error, values };
   const { photoKeys, ...fields } = await withMeetSpotArea(input);
   try {
     await prisma.$transaction(async (tx) => {

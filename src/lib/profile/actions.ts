@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { getCity, isValidArea } from "@/constants/areas";
 import { PROFILE_COPY, PROFILE_LIMITS } from "@/constants/profile";
 import { prisma } from "@/lib/prisma";
+import { rateLimit } from "@/lib/rate-limit";
 import { safeReturnTo } from "@/lib/return-to";
 import { getSession } from "@/lib/session";
 import { PHOTO_CONTENT_TYPES, deleteObjects, isPhotoContentType, objectExists, presignUpload } from "@/lib/storage";
@@ -49,6 +50,8 @@ export async function requestAvatarUpload(file: { contentType: string; size: num
   if (!isPhotoContentType(file.contentType) || !Number.isInteger(file.size) || file.size <= 0 || file.size > PROFILE_LIMITS.avatarMaxBytes) {
     return { error: PROFILE_COPY.photoFailed };
   }
+  const limit = await rateLimit("photoUpload", { userId: session.user.id });
+  if (!limit.ok) return { error: limit.error };
   const key = `${avatarKeyPrefix(session.user.id)}${crypto.randomUUID()}.${PHOTO_CONTENT_TYPES[file.contentType]}`;
   return { key, url: await presignUpload(key, file.contentType, file.size) };
 }

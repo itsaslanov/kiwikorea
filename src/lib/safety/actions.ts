@@ -4,6 +4,7 @@ import { refresh } from "next/cache";
 import { REPORT_COPY, REPORT_LIMITS, isReportReason, type ReportKind } from "@/constants/reports";
 import { MODERATION } from "@/constants/admin";
 import { prisma } from "@/lib/prisma";
+import { rateLimit } from "@/lib/rate-limit";
 import { getSession } from "@/lib/session";
 
 // Reports (M11 / M12) + blocking. Order: validate input → session → target checks → write.
@@ -55,13 +56,20 @@ export async function submitReport(input: { kind: ReportKind; targetId: string; 
     where: { reporterId: me, targetType: kind, reportedUserId, listingId, messageSeq, status: "open" },
     select: { id: true },
   });
+  let limitError: string | null = null;
   if (!open) {
-    await prisma.report.create({ data: { reporterId: me, targetType: kind, reportedUserId, listingId, messageSeq, reason: input.reason, details } });
+    const limit = await rateLimit("report", { userId: me });
+    if (limit.ok) {
+      await prisma.report.create({ data: { reporterId: me, targetType: kind, reportedUserId, listingId, messageSeq, reason: input.reason, details } });
+    } else {
+      limitError = limit.error;
+    }
   }
   // Only listing reports count towards auto-hiding a listing (a message report just names the chat's listing).
-  if (kind === "listing" && listingId) await autoHideIfNeeded(listingId);
+  if (!limitError && kind === "listing" && listingId) await autoHideIfNeeded(listingId);
+  // "Also block" still applies when the report itself was over the limit: blocking only protects the reporter.
   if (input.alsoBlock) await upsertBlock(me, reportedUserId);
-  return { ok: true };
+  return limitError ? { ok: false, error: limitError } : { ok: true };
 }
 
 /** Open reports from MODERATION.autoHideReporters different people hide the listing until an admin reviews it. */

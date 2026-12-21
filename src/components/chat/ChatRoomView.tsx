@@ -133,9 +133,11 @@ export function ChatRoomView({ roomId, meId, isSeller, other, listing, initial, 
     if (res?.ok) {
       setMessages((cur) => merge(cur, [res.message]));
       setPending((list) => list.filter((x) => x.clientId !== p.clientId));
+      setActionError(undefined);
       pollNow(); // reset back-off: a reply often follows
     } else {
       setPending((list) => list.map((x) => (x.clientId === p.clientId ? { ...x, status: "failed" } : x)));
+      if (res) setActionError(res.error); // e.g. sending too fast: say why, the bubble keeps its retry
     }
   }
 

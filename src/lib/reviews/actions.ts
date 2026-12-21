@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { REVIEW_COPY, REVIEW_LIMITS, isReviewTag } from "@/constants/reviews";
 import { notifyReviewReceived } from "@/lib/notifications/notify";
 import { prisma } from "@/lib/prisma";
+import { rateLimit } from "@/lib/rate-limit";
 import { getSession } from "@/lib/session";
 import { getReviewableDeal } from "./queries";
 
@@ -22,6 +23,8 @@ export async function submitReview(input: { listingId: string; rating: number; t
   const deal = await getReviewableDeal(input.listingId, session.user.id);
   if (!deal) return { ok: false, error: REVIEW_COPY.notAllowed };
   if (deal.alreadyReviewed) return { ok: false, error: REVIEW_COPY.already };
+  const limit = await rateLimit("review", { userId: session.user.id });
+  if (!limit.ok) return { ok: false, error: limit.error };
 
   let reviewId: string;
   try {

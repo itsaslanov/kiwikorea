@@ -5,6 +5,7 @@ import { CHAT_CONFIG, CHAT_COPY } from "@/constants/chat";
 import { LISTING_LIMITS } from "@/constants/listings";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
+import { rateLimit } from "@/lib/rate-limit";
 import { REPORT_COPY } from "@/constants/reports";
 import { isBlockedBetween } from "@/lib/safety/blocks";
 import { markChatNotificationRead, notifyChatMessage, notifyOffer, notifyOfferReply } from "@/lib/notifications/notify";
@@ -92,6 +93,8 @@ export async function sendMessage(roomId: string, clientId: string, body: string
   const room = await getRoomForUser(roomId, user.id);
   if (!room) return { ok: false, error: E.notFound };
   if (await isBlockedBetween(room.buyerId, room.sellerId)) return { ok: false, error: REPORT_COPY.chatBlocked };
+  const limit = await rateLimit("chatMessage", { userId: user.id });
+  if (!limit.ok) return { ok: false, error: limit.error };
 
   const message = await insertMessage(room.id, user.id, { kind: "text", body: text, clientId: validClientId(clientId) });
   await notifyChatMessage(room.id, room.buyerId === user.id ? room.sellerId : room.buyerId, user.id);
@@ -137,6 +140,8 @@ export async function makeOffer(input: {
   } else {
     return { ok: false, error: E.notFound };
   }
+  const limit = await rateLimit("offer", { userId: user.id });
+  if (!limit.ok) return { ok: false, error: limit.error };
 
   const message = await insertMessage(roomId, user.id, { kind: "offer", body: note, offerAmount: amount, clientId: validClientId(input.clientId) });
   await notifyOffer(roomId, otherId, user.id, BigInt(message.seq));
@@ -152,6 +157,8 @@ export async function respondToOffer(roomId: string, seq: number, decision: "acc
   if (isFail(user)) return user;
   const room = await getRoomForUser(roomId, user.id);
   if (!room) return { ok: false, error: E.notFound };
+  // Like messages and new offers: a block (either way) stops replies too, and with them the notification.
+  if (await isBlockedBetween(room.buyerId, room.sellerId)) return { ok: false, error: REPORT_COPY.chatBlocked };
 
   const notBefore = new Date(Date.now() - CHAT_CONFIG.offerTtlHours * 3_600_000);
   // Compare-and-set: only a pending, unexpired offer from the OTHER person in this room can change.
@@ -194,6 +201,8 @@ export async function editMessage(roomId: string, seq: number, body: string): Pr
   if (await isBlockedBetween(found.room.buyerId, found.room.sellerId)) return { ok: false, error: REPORT_COPY.chatBlocked };
   const { message } = found;
   if (Date.now() - message.createdAt.getTime() > CHAT_CONFIG.editMinutes * 60_000) return { ok: false, error: E.editWindow };
+  const limit = await rateLimit("chatEdit", { userId: user.id });
+  if (!limit.ok) return { ok: false, error: limit.error };
 
   const updated = await prisma.message.update({
     where: { seq: message.seq },
