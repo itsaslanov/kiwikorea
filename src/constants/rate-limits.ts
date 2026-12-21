@@ -14,7 +14,7 @@ export const RATE_LIMITS = {
   /** Saved edits of listings. */
   listingEdit: { max: 30, windowSeconds: 60 * 60 },
   /** Upload requests (listing photos, up to 5 per request, and avatars). */
-  photoUpload: { max: 30, windowSeconds: 60 * 60 },
+  photoUpload: { max: 10, windowSeconds: 60 * 60 },
   /** Reviews. */
   review: { max: 10, windowSeconds: 24 * 60 * 60 },
   /** Reports of listings, users and messages. */
