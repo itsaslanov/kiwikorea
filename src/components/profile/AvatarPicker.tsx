@@ -30,6 +30,7 @@ export function AvatarPicker({ currentUrl, size, title, hint, emptyIcon = "user"
   const input = useRef<HTMLInputElement>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [status, setStatus] = useState<"idle" | "uploading" | "error">("idle");
+  const [serverError, setServerError] = useState<string | null>(null);
   // Each pick gets a number; only the latest pick may update status or call onUploaded,
   // so a slow earlier upload can't overwrite a newer choice.
   const latestOp = useRef(0);
@@ -49,11 +50,15 @@ export function AvatarPicker({ currentUrl, size, title, hint, emptyIcon = "user"
     const isLatest = () => op === latestOp.current;
     setPreview(URL.createObjectURL(file));
     setStatus("uploading");
+    setServerError(null);
     onBusyChange?.(true);
     try {
       const { blob, type } = await compressAvatar(file, PROFILE_LIMITS.avatarMaxPx);
       const res = await requestAvatarUpload({ contentType: type, size: blob.size });
-      if (!res.key || !res.url) throw new Error(res.error);
+      if (!res.key || !res.url) {
+        if (isLatest()) setServerError(res.error ?? null);
+        throw new Error(res.error);
+      }
       const put = await fetch(res.url, { method: "PUT", body: blob, headers: { "Content-Type": type } });
       if (!put.ok) throw new Error(`Upload failed (${put.status})`);
       if (!isLatest()) return;
@@ -91,7 +96,7 @@ export function AvatarPicker({ currentUrl, size, title, hint, emptyIcon = "user"
         <button type="button" onClick={() => input.current?.click()} className="type-label-m self-start text-ink-strong hover:underline">
           {status === "uploading" ? T.photoUploading : title}
         </button>
-        {status === "error" ? <span className="type-body-s text-danger">{T.photoFailed}</span> : hint && <span className="type-body-s text-muted">{hint}</span>}
+        {status === "error" ? <span className="type-body-s text-danger">{serverError ?? T.photoFailed}</span> : hint && <span className="type-body-s text-muted">{hint}</span>}
       </div>
       <input ref={input} type="file" accept="image/*" hidden onChange={onPick} />
     </div>

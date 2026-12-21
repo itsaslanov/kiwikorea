@@ -8,6 +8,7 @@ import { canSell } from "@/lib/account/kakao";
 import { notifyPriceDrop, notifyReviewRequests } from "@/lib/notifications/notify";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
+import { rateLimit } from "@/lib/rate-limit";
 import { deleteObjects, objectExists, thumbKeyFor } from "@/lib/storage";
 import { isValidArea } from "@/constants/areas";
 import { reverseGeocode } from "@/lib/maps/naver";
@@ -66,6 +67,8 @@ export async function createListing(_prev: ListingFormState, data: FormData): Pr
   if (!input.photoKeys.every((k) => ownsPhotoKey(userId, k)) || !(await photosUploaded(input.photoKeys))) {
     return { errors: { photos: "A photo didn't finish uploading. Remove it and try again." }, values };
   }
+  const limit = await rateLimit("listingCreate", { userId });
+  if (!limit.ok) return { message: limit.error, values };
   const { photoKeys, ...fields } = await withMeetSpotArea(input);
   const listing = await prisma.listing.create({
     data: { ...fields, sellerId: userId, photos: { create: photoKeys.map((key, position) => ({ key, position })) } },
@@ -100,6 +103,8 @@ export async function updateListing(listingId: string, _prev: ListingFormState, 
     return { errors: { photos: "A photo didn't finish uploading. Remove it and try again." }, values };
   }
 
+  const limit = await rateLimit("listingEdit", { userId: session.user.id });
+  if (!limit.ok) return { message: limit.error, values };
   const { photoKeys, ...fields } = await withMeetSpotArea(input);
   try {
     await prisma.$transaction(async (tx) => {

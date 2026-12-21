@@ -1,6 +1,7 @@
 "use server";
 
 import { LISTING_LIMITS } from "@/constants/listings";
+import { rateLimit } from "@/lib/rate-limit";
 import { getSession } from "@/lib/session";
 import { ownsPhotoKey, photoKeyPrefix } from "./photo-keys";
 import { PHOTO_CONTENT_TYPES, deleteObjects, isPhotoContentType, presignUpload, thumbKeyFor } from "@/lib/storage";
@@ -28,6 +29,8 @@ export async function requestPhotoUploads(files: UploadRequest[]): Promise<{ upl
       Number.isInteger(f.thumbSize) && f.thumbSize > 0 && f.thumbSize <= LISTING_LIMITS.thumbMaxBytes;
     if (!isPhotoContentType(f.contentType) || !sizesOk) return { error: "This photo is too large or not a supported image." };
   }
+  const limit = await rateLimit("photoUpload", { userId: session.user.id });
+  if (!limit.ok) return { error: limit.error };
 
   const uploads = await Promise.all(
     files.map(async (f) => {
