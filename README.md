@@ -6,6 +6,7 @@
 
 <p align="center">
   <a href="https://github.com/itsaslanov/kiwi/actions/workflows/ci.yml"><img src="https://github.com/itsaslanov/kiwi/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
+  <a href="https://github.com/itsaslanov/kiwikorea/deployments"><img src="https://img.shields.io/github/deployments/itsaslanov/kiwikorea/Production%20%E2%80%93%20kiwikorea?label=deploy" alt="Production deploy" /></a>
   <img src="https://img.shields.io/badge/Next.js-16-black?logo=nextdotjs" alt="Next.js 16" />
   <img src="https://img.shields.io/badge/Prisma-7-2D3748?logo=prisma" alt="Prisma 7" />
   <img src="https://img.shields.io/badge/PostgreSQL-4169E1?logo=postgresql&logoColor=white" alt="PostgreSQL" />
