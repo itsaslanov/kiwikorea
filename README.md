@@ -125,6 +125,14 @@ See [`.env.example`](.env.example) for the full list. The important ones:
 | `npm run make-admin` | Give an account the admin role |
 | `npm run purge:deleted` | Run the deleted-accounts purge locally |
 
+## CI/CD
+
+- **CI (GitHub Actions, `.github/workflows/ci.yml`):** runs on every pull request and every push to `main`. Steps: `npm ci`, lint, unit tests, `next typegen` + `tsc --noEmit`, `prisma migrate deploy` against a throwaway Postgres service, then `npm run build`. It uses dummy env values only.
+- **Preview deployments:** Vercel builds a preview deployment for every pull request and every pushed branch.
+- **Production:** merging to `main` deploys to production on Vercel.
+- **Nightly cron (`vercel.json`):** calls `/api/cron/purge-deleted-accounts` daily at 18:00 UTC (03:00 in Korea), protected by `CRON_SECRET`. It wipes accounts whose 30-day deletion grace period has ended and removes expired sessions, login codes and rate-limit counters.
+- **Database migrations:** applied by hand with `npx prisma migrate deploy` (it uses `DIRECT_URL`). Neither CI nor the Vercel build touches the production database: CI migrates only its throwaway Postgres, and the build runs `next build` only.
+
 ## Deployment
 
 Kiwi runs on Vercel. `vercel.json` places the functions in Tokyo (`hnd1`), next to the Supabase database, and schedules the nightly purge of deleted accounts. Add the variables from `.env.example` in the Vercel project settings and deploy from `main`.
