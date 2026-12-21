@@ -82,8 +82,8 @@ Pages are Server Components that read the database with Prisma and are cached by
 **Requirements:** Node.js 20+, a [Supabase](https://supabase.com/) project, and a [Resend](https://resend.com/) API key. Kakao, Google and Naver keys are optional: each feature turns on only when its keys are set.
 
 ```bash
-git clone https://github.com/itsaslanov/c2c-marketplace.git
-cd c2c-marketplace
+git clone https://github.com/itsaslanov/kiwi.git
+cd kiwi
 npm install            # also runs prisma generate
 cp .env.example .env   # then fill in your values
 npx prisma migrate deploy
