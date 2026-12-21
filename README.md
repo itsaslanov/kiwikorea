@@ -13,7 +13,7 @@
 
 <p align="center">
   Buy and sell secondhand items with foreigners living in Korea.<br />
-  <a href="https://kiwikorea.com"><strong>kiwikorea.com</strong></a>
+  <a href="https://test.oaziz.cc"><strong>test.oaziz.cc</strong></a>
 </p>
 
 ---
