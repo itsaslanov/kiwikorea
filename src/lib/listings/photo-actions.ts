@@ -1,6 +1,8 @@
 "use server";
 
+import { LINK_KAKAO_COPY } from "@/constants/auth";
 import { LISTING_LIMITS } from "@/constants/listings";
+import { canSell } from "@/lib/account/kakao";
 import { rateLimit } from "@/lib/rate-limit";
 import { getSession } from "@/lib/session";
 import { ownsPhotoKey, photoKeyPrefix } from "./photo-keys";
@@ -24,11 +26,15 @@ export async function requestPhotoUploads(files: UploadRequest[]): Promise<{ upl
     return { error: `You can add up to ${LISTING_LIMITS.photosMax} photos.` };
   }
   for (const f of files) {
+    if (typeof f !== "object" || f === null) return { error: "This photo is too large or not a supported image." };
     const sizesOk =
       Number.isInteger(f.size) && f.size > 0 && f.size <= LISTING_LIMITS.photoMaxBytes &&
       Number.isInteger(f.thumbSize) && f.thumbSize > 0 && f.thumbSize <= LISTING_LIMITS.thumbMaxBytes;
     if (!isPhotoContentType(f.contentType) || !sizesOk) return { error: "This photo is too large or not a supported image." };
   }
+  // Listing photos are only useful to someone who may post (same rule as createListing); without this check an
+  // account that can't sell could still fill the storage bucket.
+  if (!(await canSell(session.user.id))) return { error: LINK_KAKAO_COPY.requiredToSell };
   const limit = await rateLimit("photoUpload", { userId: session.user.id });
   if (!limit.ok) return { error: limit.error };
 

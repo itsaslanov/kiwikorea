@@ -157,6 +157,8 @@ export async function respondToOffer(roomId: string, seq: number, decision: "acc
   if (isFail(user)) return user;
   const room = await getRoomForUser(roomId, user.id);
   if (!room) return { ok: false, error: E.notFound };
+  // Like messages and new offers: a block (either way) stops replies too, and with them the notification.
+  if (await isBlockedBetween(room.buyerId, room.sellerId)) return { ok: false, error: REPORT_COPY.chatBlocked };
 
   const notBefore = new Date(Date.now() - CHAT_CONFIG.offerTtlHours * 3_600_000);
   // Compare-and-set: only a pending, unexpired offer from the OTHER person in this room can change.

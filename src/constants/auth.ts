@@ -111,6 +111,8 @@ export const LINK_KAKAO_COPY = {
   link: "Link with Kakao",
   notNow: "Not now",
   redirecting: "Opening Kakao…",
+  /** Server answer when someone without a linked Kakao account tries to post a listing or upload its photos. */
+  requiredToSell: "Link your Kakao account to start selling (Settings → Verification).",
   errors: {
     account_already_linked_to_different_user: "This Kakao account is already linked to another account. Use a different Kakao account.",
     generic: "We couldn't link your Kakao account. Try again.",
