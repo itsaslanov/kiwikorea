@@ -62,7 +62,7 @@ export const PRIVACY: LegalDoc = {
         {
           list: [
             "Your IP address, browser type (user agent) and sign-in times, stored with your login session.",
-            "Short-lived counters per IP address and per email address (stored scrambled) that limit how many login codes can be sent.",
+            "Short-lived counters per account, per IP address and per email address (addresses stored scrambled) that limit how many login codes can be sent and how often you can post, message, upload and report, and that count a listing view only once a day.",
             "Basic server logs of page requests (IP address, page, time), kept by our hosting provider for a short time.",
           ],
         },
@@ -128,7 +128,7 @@ export const PRIVACY: LegalDoc = {
             "Your account information, including a linked Kakao or Google account ID: until you delete your account.",
             `Login codes: they expire after ${EMAIL_CODE.expiresInSeconds / 60} minutes and are stored only in scrambled (hashed) form.`,
             "Sign-in sessions (with IP address and browser type): until you log out or the session expires after 7 days without use.",
-            "Login-code limit counters: a few minutes, until the limit window ends.",
+            "Limit and view counters: until their window ends, at most a day. A listing keeps only its total number of views, not who viewed it.",
             `Notifications: until you delete your account; ones you've already read are deleted after ${NOTIFICATIONS.keepDays} days.`,
             "The original text of a chat message you edited or deleted: as long as the message exists, and wiped when your account is deleted.",
           ],
