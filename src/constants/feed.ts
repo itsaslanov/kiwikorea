@@ -7,6 +7,18 @@ export const SORT_OPTIONS = [
 
 export type SortValue = (typeof SORT_OPTIONS)[number]["value"];
 
+/**
+ * "Shop by budget" (home): one tap shows everything priced at or under the amount (?max=), most for the money first.
+ * 0 = "Free". Amounts in KRW; a custom amount is typed in. It's the same filter as the desktop sidebar's Max price.
+ */
+export const BUDGET = {
+  presets: [0, 10_000, 30_000, 50_000, 100_000],
+  /** Phone "Other amount" sheet: tap to add to the amount instead of typing. */
+  quickAdd: [10_000, 50_000, 100_000],
+  /** Picking a budget sorts by price, high to low: what you can get for your money, best first. */
+  sort: "price_desc",
+} as const satisfies { presets: readonly number[]; quickAdd: readonly number[]; sort: SortValue };
+
 export const FEED_PAGE_SIZE = 20;
 
 export const SEARCH_LIMITS = {

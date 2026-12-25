@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { connection } from "next/server";
-import { HOME_COPY } from "@/constants/copy";
+import { BUDGET_COPY, HOME_COPY } from "@/constants/copy";
+import { formatPrice } from "@/lib/format";
+import { BudgetBar } from "./BudgetBar";
 import { getFeedPage } from "@/lib/listings/feed";
 import { getSession } from "@/lib/session";
 import { feedQuery, parseFeedFilters } from "@/lib/listings/filters";
@@ -23,6 +25,10 @@ export async function HomeFeed({ searchParams }: { searchParams: Promise<Record<
   const session = await getSession();
   const { items, nextCursor } = await getFeedPage(filters, null, new Date(), session?.user.id);
   const query = feedQuery(filters);
+  // With a budget the list is "what you can get", sorted by price, not "Recently added".
+  const budget = filters.maxPrice;
+  const title = budget === undefined ? HOME_COPY.sectionTitle : budget === 0 ? BUDGET_COPY.freeTitle : BUDGET_COPY.upTo(formatPrice(budget));
+  const emptyText = budget === undefined ? HOME_COPY.empty : budget === 0 ? BUDGET_COPY.emptyFree : BUDGET_COPY.empty(formatPrice(budget));
 
   return (
     <div className="lg:page-container lg:flex lg:gap-12 lg:pb-24">
@@ -35,11 +41,13 @@ export async function HomeFeed({ searchParams }: { searchParams: Promise<Record<
         <div className="flex px-4 pt-4 lg:hidden">
           <LocationButton filters={filters} variant="row" loggedIn={!!session} />
         </div>
+        {/* "Shop by budget": above the category chips on phones, on top of the results on desktop. */}
+        <BudgetBar filters={filters} className="px-4 pt-5 md:px-6 lg:px-0 lg:pt-0 lg:pb-8" />
         <CategoryChips filters={filters} />
 
         <section className="flex flex-col gap-4 px-4 pt-8 md:px-6 lg:gap-6 lg:p-0">
           <div className="flex items-baseline justify-between lg:items-center">
-            <h2 className="type-h3 text-ink-strong lg:type-h2">{HOME_COPY.sectionTitle}</h2>
+            <h2 className="type-h3 text-ink-strong lg:type-h2">{title}</h2>
             <Link href="/search" className="type-label-s text-muted lg:hidden">
               {HOME_COPY.seeAll}
             </Link>
@@ -49,7 +57,7 @@ export async function HomeFeed({ searchParams }: { searchParams: Promise<Record<
           </div>
 
           {/* key: start a fresh list whenever the filters change */}
-          <FeedList key={query} initialItems={items} initialCursor={nextCursor} query={query} />
+          <FeedList key={query} initialItems={items} initialCursor={nextCursor} query={query} emptyText={emptyText} />
         </section>
       </div>
     </div>
