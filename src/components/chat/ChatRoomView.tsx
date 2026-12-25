@@ -10,6 +10,7 @@ import { DEAL_COPY as DEAL } from "@/constants/listings";
 import { Icon } from "@/components/ui/Icon";
 import { CHAT_CONFIG, CHAT_COPY as T } from "@/constants/chat";
 import { usePolling } from "@/hooks/usePolling";
+import { useChatRoomRealtime, usePollTiming } from "@/hooks/useRealtime";
 import { cn } from "@/lib/cn";
 import { formatListingPrice } from "@/lib/format";
 import { deleteMessage, editMessage, makeOffer, pollRoomAction, respondToOffer, sendMessage } from "@/lib/chat/actions";
@@ -21,6 +22,7 @@ import { ResponsiveDialog } from "@/components/ui/Dialog";
 import { ChatDetailsPane, type ChatPerson } from "./ChatDetailsPane";
 import { MessageMenu, type MenuAction } from "./MessageMenu";
 import { TextMessage } from "./TextMessage";
+import { TypingBubble } from "./TypingBubble";
 import { REPORT_COPY as SAFETY } from "@/constants/reports";
 import { OfferCard } from "./OfferCard";
 import { OfferSheet } from "./OfferSheet";
@@ -53,6 +55,9 @@ export type RoomViewProps = {
 };
 
 type Pending = { clientId: string; body: string; status: "sending" | "failed"; createdAt: string };
+
+/** "At the bottom" for auto-scroll: within about two bubbles of it. */
+const NEAR_BOTTOM_PX = 120;
 
 const timeFmt = new Intl.DateTimeFormat("en-US", { hour: "2-digit", minute: "2-digit", hour12: false });
 
@@ -94,6 +99,7 @@ export function ChatRoomView({ roomId, meId, isSeller, other, listing, initial, 
   const [reportFor, setReportFor] = useState<ChatMessage | null>(null);
   const [notice, setNotice] = useState<string>();
   const bottom = useRef<HTMLDivElement>(null);
+  const scroller = useRef<HTMLDivElement>(null);
   const serverTime = useRef(initial.serverTime);
 
   const lastSeq = messages.at(-1)?.seq ?? 0;
@@ -119,13 +125,21 @@ export function ChatRoomView({ roomId, meId, isSeller, other, listing, initial, 
       setNow(Date.now());
       return gotNew;
     },
-    { baseMs: CHAT_CONFIG.roomPollMs, maxMs: CHAT_CONFIG.maxPollMs },
+    usePollTiming({ baseMs: CHAT_CONFIG.roomPollMs, maxMs: CHAT_CONFIG.maxPollMs }),
   );
+  // Live: re-fetch the moment the room changes; typing both ways.
+  const { otherTyping, typed, stoppedTyping } = useChatRoomRealtime(roomId, other.id, pollNow);
 
   // Keep the newest message in view.
   useEffect(() => {
     bottom.current?.scrollIntoView({ block: "end" });
   }, [messages.length, pending.length]);
+  // The typing bubble only follows if I'm already at the bottom: reading older messages, I'm not pulled down.
+  useEffect(() => {
+    const el = scroller.current;
+    if (!otherTyping || !el) return;
+    if (el.scrollHeight - el.scrollTop - el.clientHeight < NEAR_BOTTOM_PX) bottom.current?.scrollIntoView({ block: "end" });
+  }, [otherTyping]);
 
   async function deliver(p: Pending) {
     setPending((list) => list.map((x) => (x.clientId === p.clientId ? { ...x, status: "sending" } : x)));
@@ -194,6 +208,7 @@ export function ChatRoomView({ roomId, meId, isSeller, other, listing, initial, 
     const p: Pending = { clientId: crypto.randomUUID(), body, status: "sending", createdAt: new Date().toISOString() };
     setPending((list) => [...list, p]);
     setText("");
+    stoppedTyping();
     void deliver(p);
   }
 
@@ -238,7 +253,12 @@ export function ChatRoomView({ roomId, meId, isSeller, other, listing, initial, 
           </span>
           <div className="flex min-w-0 flex-1 flex-col">
             <h1 className="type-label-m truncate text-ink-strong">{other.name}</h1>
-            <span className="type-body-s truncate text-muted">{other.sub}</span>
+            {/* Visible even when the thread is scrolled up and the typing bubble is out of view. */}
+            <span className={cn("type-body-s truncate", otherTyping ? "text-brand" : "text-muted")}>{otherTyping ? T.typingShort : other.sub}</span>
+            {/* One announcement for screen readers (the bubble and subtitle are visual only). */}
+            <span aria-live="polite" className="sr-only">
+              {otherTyping ? T.typing(other.name) : ""}
+            </span>
           </div>
           <ChatMoreMenu person={{ id: other.id, name: other.name, avatarUrl: other.avatarUrl, sub: other.sub }} blocked={iBlocked} onBlockedChange={(b) => {
             setIBlocked(b);
@@ -296,7 +316,7 @@ export function ChatRoomView({ roomId, meId, isSeller, other, listing, initial, 
         )}
 
         {/* Messages */}
-        <div className="flex-1 overflow-y-auto">
+        <div ref={scroller} className="flex-1 overflow-y-auto">
           <div className="flex flex-col gap-2 px-4 py-6">
             {messages.map((m, i) => {
               const mine = m.senderId === meId;
@@ -344,6 +364,8 @@ export function ChatRoomView({ roomId, meId, isSeller, other, listing, initial, 
                 )}
               </div>
             ))}
+            {/* The other person is writing: a bubble where their message will land. */}
+            {otherTyping && <TypingBubble />}
             <div ref={bottom} />
           </div>
         </div>
@@ -378,7 +400,13 @@ export function ChatRoomView({ roomId, meId, isSeller, other, listing, initial, 
           <form onSubmit={onSend} className="flex shrink-0 items-center gap-2 border-t border-line bg-card px-4 pt-3 pb-[max(28px,env(safe-area-inset-bottom))] lg:pb-3">
             <input
               value={text}
-              onChange={(e) => setText(e.target.value)}
+              onChange={(e) => {
+                setText(e.target.value);
+                // Editing an old message isn't "typing" a new one; an emptied box stops the indicator.
+                if (!editing && e.target.value.trim()) typed();
+                else stoppedTyping();
+              }}
+              onBlur={stoppedTyping}
               maxLength={CHAT_CONFIG.messageMax}
               placeholder={T.writeMessage}
               aria-label={T.writeMessage}

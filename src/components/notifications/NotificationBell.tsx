@@ -7,12 +7,14 @@ import { Icon } from "@/components/ui/Icon";
 import { Skeleton, SkeletonRegion } from "@/components/ui/Skeleton";
 import { NOTIFICATIONS, NOTIFICATION_COPY as T } from "@/constants/notifications";
 import { usePolling } from "@/hooks/usePolling";
+import { usePollTiming, useUserEvents } from "@/hooks/useRealtime";
 import { cn } from "@/lib/cn";
 import { loadNotifications, markAllNotificationsRead, pollUnreadNotifications } from "@/lib/notifications/actions";
 import type { NotificationItem } from "@/lib/notifications/types";
 import { NotificationList } from "./NotificationList";
 
-// Bell with an unread badge. Polls the count (paused while the tab is hidden, backs off while nothing changes).
+// Bell with an unread badge. Re-counts on a live "notification" signal; polling (paused while the tab is hidden,
+// backing off while nothing changes, slower while live updates are connected) is the safety net.
 // "link" (mobile app bars, M1 / M25): goes to /me/notifications (M33).
 // "dropdown" (desktop top nav): opens the D29 panel (400 wide, card, border, radius 16, padding 20, gap 12).
 // Logged out: the poll fails quietly and the bell is a plain link (the page asks to log in).
@@ -44,10 +46,12 @@ export function NotificationBell({ variant, className }: { variant: "link" | "dr
       setCount(res.count);
       return changed;
     },
-    { baseMs: NOTIFICATIONS.pollMs, maxMs: NOTIFICATIONS.maxPollMs },
+    usePollTiming({ baseMs: NOTIFICATIONS.pollMs, maxMs: NOTIFICATIONS.maxPollMs }),
   );
   // First count right away, not after the first interval.
   useEffect(() => poll(), [poll]);
+  // Live: a notification arrived or was read elsewhere → re-count now.
+  useUserEvents((event) => event.type === "notification" && poll());
 
   // Dropdown: close on outside click / Esc.
   useEffect(() => {

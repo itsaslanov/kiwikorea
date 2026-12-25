@@ -40,3 +40,12 @@ export const MODERATION_COPY = {
   gotIt: "Got it",
   reasonLabel: "Reason:",
 } as const;
+
+/** Shown right away (no reload) when an admin changes the account's status; the details stay in Settings. */
+export const LIVE_MODERATION_COPY = {
+  warned: { title: MODERATION_COPY.warnedTitle, reason: "An admin reviewed reports about your account. Please follow the community rules." },
+  suspended: { title: "Your account was suspended", reason: "You can still browse and save listings, but you can't chat, make offers or post." },
+  active: { title: "Your account is active again", reason: "You can chat, make offers and post listings again." },
+  details: "See details",
+  dismiss: "Dismiss",
+} as const;

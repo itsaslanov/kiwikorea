@@ -10,6 +10,7 @@ import { getCity } from "@/constants/areas";
 import { ACCOUNT_DELETION, DELETE_COPY, PROFILE_COPY as T, PROFILE_LIMITS } from "@/constants/profile";
 import { requestAccountDeletion } from "@/lib/account/actions";
 import { authClient } from "@/lib/auth-client";
+import { disconnectRealtime } from "@/lib/realtime/client";
 import { updateArea, updateAvatar, updateDisplayName } from "@/lib/profile/actions";
 import { AreaSelects } from "./AreaSelects";
 import { AvatarPicker } from "./AvatarPicker";
@@ -160,6 +161,7 @@ export function AccountSettings({ data }: { data: AccountSettingsData }) {
           type="button"
           onClick={async () => {
             await authClient.signOut();
+            disconnectRealtime(); // stop listening to this account's live updates right away
             router.push("/");
             router.refresh();
           }}

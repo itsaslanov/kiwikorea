@@ -9,13 +9,21 @@ import { rateLimit } from "@/lib/rate-limit";
 import { REPORT_COPY } from "@/constants/reports";
 import { isBlockedBetween } from "@/lib/safety/blocks";
 import { markChatNotificationRead, notifyChatMessage, notifyOffer, notifyOfferReply } from "@/lib/notifications/notify";
+import type { ServerRoomEvent } from "@/lib/realtime/protocol";
+import { publishToRoom, publishToUsers } from "@/lib/realtime/server";
 import { getChatList, getRoomForUser, messageSelect, pollRoom, toChatMessage } from "./queries";
 import type { ChatListItem, ChatMessage, RoomPoll } from "./types";
 
-// Chat writes + polling. Order: validate input → session + user status (+ membership) → write.
+// Chat writes + polling. Order: validate input → session + user status (+ membership) → write → live signal.
 
 const E = CHAT_COPY.errors;
 type Fail = { ok: false; error: string };
+
+/** After a chat write: the open room re-fetches, and both people's chat lists refresh (no content is sent). */
+function signalRoom(room: { id: string; buyerId: string; sellerId: string }, event: ServerRoomEvent) {
+  publishToRoom(room.id, event);
+  publishToUsers([room.buyerId, room.sellerId], { type: "chat", roomId: room.id });
+}
 
 /** Logged-in, active (not suspended / not scheduled for deletion) user, or an error. */
 async function chatUser(): Promise<{ id: string } | Fail> {
@@ -97,6 +105,7 @@ export async function sendMessage(roomId: string, clientId: string, body: string
   if (!limit.ok) return { ok: false, error: limit.error };
 
   const message = await insertMessage(room.id, user.id, { kind: "text", body: text, clientId: validClientId(clientId) });
+  signalRoom(room, { type: "message", senderId: user.id });
   await notifyChatMessage(room.id, room.buyerId === user.id ? room.sellerId : room.buyerId, user.id);
   return { ok: true, message };
 }
@@ -144,6 +153,8 @@ export async function makeOffer(input: {
   if (!limit.ok) return { ok: false, error: limit.error };
 
   const message = await insertMessage(roomId, user.id, { kind: "offer", body: note, offerAmount: amount, clientId: validClientId(input.clientId) });
+  const [buyerId, sellerId] = isSeller ? [otherId, user.id] : [user.id, otherId];
+  signalRoom({ id: roomId, buyerId, sellerId }, { type: "message", senderId: user.id });
   await notifyOffer(roomId, otherId, user.id, BigInt(message.seq));
   return { ok: true, roomId, message };
 }
@@ -169,6 +180,7 @@ export async function respondToOffer(roomId: string, seq: number, decision: "acc
   if (count === 0) return { ok: false, error: E.offerGone };
 
   const updated = await prisma.message.findUniqueOrThrow({ where: { seq: BigInt(seq) }, select: messageSelect });
+  signalRoom(room, { type: "update" });
   await notifyOfferReply(room.id, updated.senderId, user.id, updated.seq);
   return { ok: true, message: toChatMessage(updated) };
 }
@@ -204,11 +216,13 @@ export async function editMessage(roomId: string, seq: number, body: string): Pr
   const limit = await rateLimit("chatEdit", { userId: user.id });
   if (!limit.ok) return { ok: false, error: limit.error };
 
+  const changed = text !== message.body;
   const updated = await prisma.message.update({
     where: { seq: message.seq },
-    data: text === message.body ? {} : { body: text, editedAt: new Date(), originalBody: message.originalBody ?? message.body },
+    data: changed ? { body: text, editedAt: new Date(), originalBody: message.originalBody ?? message.body } : {},
     select: messageSelect,
   });
+  if (changed) signalRoom(found.room, { type: "update" });
   return { ok: true, message: toChatMessage(updated) };
 }
 
@@ -229,6 +243,7 @@ export async function deleteMessage(roomId: string, seq: number): Promise<{ ok: 
     data: { body: "", deletedAt: new Date(), originalBody: message.originalBody ?? message.body },
     select: messageSelect,
   });
+  signalRoom(found.room, { type: "update" });
   return { ok: true, message: toChatMessage(updated) };
 }
 

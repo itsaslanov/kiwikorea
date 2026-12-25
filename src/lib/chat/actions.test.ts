@@ -15,12 +15,14 @@ const mocks = vi.hoisted(() => ({
     $transaction: vi.fn(),
   },
   notify: { notifyChatMessage: vi.fn(), notifyOffer: vi.fn(), notifyOfferReply: vi.fn(), markChatNotificationRead: vi.fn() },
+  realtime: { publishToRoom: vi.fn(), publishToUser: vi.fn(), publishToUsers: vi.fn() },
 }));
 
 vi.mock("@/lib/prisma", () => ({ prisma: mocks.prisma }));
 vi.mock("@/lib/session", () => ({ getSession: async () => mocks.session.current }));
 vi.mock("@/lib/safety/blocks", () => ({ isBlockedBetween: async () => mocks.blocked.current }));
 vi.mock("@/lib/notifications/notify", () => mocks.notify);
+vi.mock("@/lib/realtime/server", () => mocks.realtime);
 vi.mock("@/lib/rate-limit", () => ({ rateLimit: async () => ({ ok: true }) }));
 vi.mock("next/navigation", () => ({
   redirect: (url: string) => {
@@ -46,13 +48,28 @@ function signIn(id: string) {
   mocks.session.current = { user: { id, status: "active", deletionRequestedAt: null } };
 }
 
-/** Nothing in the chat tables was written. */
+/** Nothing in the chat tables was written, and no live signal went out. */
 function expectNoWrites() {
   const { message, chatRoom, $transaction } = mocks.prisma;
   for (const fn of [message.create, message.update, message.updateMany, chatRoom.update, chatRoom.upsert, $transaction]) {
     expect(fn).not.toHaveBeenCalled();
   }
+  for (const fn of Object.values(mocks.realtime)) expect(fn).not.toHaveBeenCalled();
 }
+
+const messageRow = (over: Partial<Record<string, unknown>> = {}) => ({
+  seq: BigInt(7),
+  senderId: "buyer",
+  kind: "text",
+  body: "hi",
+  offerAmount: null,
+  offerStatus: null,
+  clientId: null,
+  createdAt: new Date(),
+  editedAt: null,
+  deletedAt: null,
+  ...over,
+});
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -103,22 +120,18 @@ describe("respondToOffer", () => {
     expect(await actions.respondToOffer("room-1", 7, "accepted")).toEqual({ ok: false, error: REPORT_COPY.chatBlocked });
     expect(mocks.prisma.message.updateMany).not.toHaveBeenCalled();
     expect(mocks.notify.notifyOfferReply).not.toHaveBeenCalled();
+    expect(mocks.realtime.publishToRoom).not.toHaveBeenCalled();
+  });
+
+  it("sends no live signal when the offer was already answered or expired", async () => {
+    mocks.prisma.message.updateMany.mockResolvedValue({ count: 0 });
+    expect(await actions.respondToOffer("room-1", 7, "accepted")).toEqual({ ok: false, error: CHAT_COPY.errors.offerGone });
+    expect(mocks.realtime.publishToRoom).not.toHaveBeenCalled();
   });
 
   it("only changes a pending offer from the other person in this room", async () => {
     mocks.prisma.message.updateMany.mockResolvedValue({ count: 1 });
-    mocks.prisma.message.findUniqueOrThrow.mockResolvedValue({
-      seq: BigInt(7),
-      senderId: "buyer",
-      kind: "offer",
-      body: "",
-      offerAmount: 5000,
-      offerStatus: "accepted",
-      clientId: null,
-      createdAt: new Date(),
-      editedAt: null,
-      deletedAt: null,
-    });
+    mocks.prisma.message.findUniqueOrThrow.mockResolvedValue(messageRow({ kind: "offer", body: "", offerAmount: 5000, offerStatus: "accepted" }));
 
     const res = await actions.respondToOffer("room-1", 7, "accepted");
     expect(res.ok).toBe(true);
@@ -128,5 +141,29 @@ describe("respondToOffer", () => {
       }),
     );
     expect(mocks.notify.notifyOfferReply).toHaveBeenCalledWith("room-1", "buyer", "seller", BigInt(7));
+    // Live: the room re-fetches, both chat lists refresh.
+    expect(mocks.realtime.publishToRoom).toHaveBeenCalledWith("room-1", { type: "update" });
+    expect(mocks.realtime.publishToUsers).toHaveBeenCalledWith(["buyer", "seller"], { type: "chat", roomId: "room-1" });
+  });
+});
+
+describe("live signals after sending", () => {
+  beforeEach(() => signIn("buyer"));
+
+  it("a new message signals the room (with its sender) and both chat lists, without any message text", async () => {
+    mocks.prisma.message.findUnique.mockResolvedValue(null); // not a retry
+    mocks.prisma.$transaction.mockResolvedValue([messageRow()]);
+
+    const res = await actions.sendMessage("room-1", "client-0001", "hi");
+    expect(res.ok).toBe(true);
+    expect(mocks.realtime.publishToRoom).toHaveBeenCalledWith("room-1", { type: "message", senderId: "buyer" });
+    expect(mocks.realtime.publishToUsers).toHaveBeenCalledWith(["buyer", "seller"], { type: "chat", roomId: "room-1" });
+    expect(JSON.stringify(mocks.realtime.publishToRoom.mock.calls)).not.toContain("hi");
+  });
+
+  it("nothing is signalled when the send is refused", async () => {
+    mocks.blocked.current = true;
+    expect(await actions.sendMessage("room-1", "client-0001", "hi")).toEqual({ ok: false, error: REPORT_COPY.chatBlocked });
+    expectNoWrites();
   });
 });

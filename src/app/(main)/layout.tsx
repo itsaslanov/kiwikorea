@@ -4,6 +4,7 @@ import { SiteFooter } from "@/components/layout/SiteFooter";
 import { TabBar, TabBarView } from "@/components/layout/TabBar";
 import { TestModeBanner } from "@/components/layout/TestModeBanner";
 import { TopNav } from "@/components/layout/TopNav";
+import { LiveAccountStatus } from "@/components/realtime/LiveAccountStatus";
 
 // Main app shell. Desktop (lg+): TopNav + footer. Mobile: fixed bottom TabBar
 // (84px, so content gets matching bottom padding); each mobile screen draws its own app bar.
@@ -19,6 +20,8 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
         <TabBar />
       </Suspense>
       <CookieNotice aboveTabBar />
+      {/* Live account status (realtime); renders nothing until an admin changes it. */}
+      <LiveAccountStatus />
     </>
   );
 }

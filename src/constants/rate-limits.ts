@@ -19,6 +19,8 @@ export const RATE_LIMITS = {
   review: { max: 10, windowSeconds: 24 * 60 * 60 },
   /** Reports of listings, users and messages. */
   report: { max: 10, windowSeconds: 60 * 60 },
+  /** Realtime tokens (connect, renewal every ~30 min, opening a chat). Generous: reconnects on flaky mobile data. */
+  realtimeToken: { max: 120, windowSeconds: 60 * 60 },
 } as const satisfies Record<string, { max: number; windowSeconds: number }>;
 
 export type RateLimitName = keyof typeof RATE_LIMITS;
@@ -33,6 +35,7 @@ const ACTIONS: Record<RateLimitName, string> = {
   photoUpload: "You've uploaded a lot of photos in a short time.",
   review: "You've left the most reviews allowed for today.",
   report: "You've sent a lot of reports in a short time.",
+  realtimeToken: "Live updates are paused for a moment.",
 };
 
 function waitText(seconds: number) {

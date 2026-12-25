@@ -29,9 +29,10 @@ Kiwi is a Karrot-style secondhand marketplace for foreigners in Korea, in Englis
 
 **Chat and deals**
 - One chat per buyer and listing, with price offers the seller can accept or decline
+- Live chat over WebSockets (Ably): new messages, offers, edits, offer replies and "Read" receipts appear instantly, with a typing indicator
 - Edit a message within 15 minutes, copy it, or delete it for everyone
 - Reviews only after a sale, from the seller or the chosen buyer, one each per deal
-- In-app notifications for messages, offers, reviews, price drops and warnings
+- In-app notifications for messages, offers, reviews, price drops and warnings, with a bell badge that updates live
 
 **Accounts and safety**
 - Sign in with Kakao, Google, or a 6-digit email code. No passwords
@@ -45,7 +46,7 @@ Kiwi is a Karrot-style secondhand marketplace for foreigners in Korea, in Englis
 - Dashboard with open reports, daily activity and a 30-day listings chart
 - Reports queue: dismiss, warn, suspend for 7 days, ban, or hide the listing
 - Listings, users and reviews pages, with a "possible review swap" flag
-- Warnings and suspensions carry a reason that the user sees in their banner
+- Warnings and suspensions carry a reason that the user sees in their banner, and reach the user live without a reload
 - Every admin action is written to the audit log
 - A fresh email code is required before `/admin`, valid for 12 hours
 
@@ -60,20 +61,24 @@ Kiwi is a Karrot-style secondhand marketplace for foreigners in Korea, in Englis
 | Email | Resend |
 | Photos | Supabase Storage through the S3 API, presigned uploads |
 | Maps | Naver Maps (map, static map, reverse geocoding) and NAVER API HUB local search |
+| Realtime | Ably WebSockets (`@ably/pubsub-device` in the browser, `@ably/pubsub-server` on the server), polling as the fallback |
 | Hosting | Vercel (functions in Tokyo), Vercel Cron |
 
 ## How it works
 
 ```
 Browser ──▶ Vercel edge (Seoul) ──▶ Next.js app (Tokyo) ──▶ Supabase Postgres
-   │                                     │
-   │                                     ├──▶ Better Auth ──▶ Kakao, Google, Resend
-   │                                     └──▶ Naver Maps and local search
+   │  ▲                                  │
+   │  │                                  ├──▶ Better Auth ──▶ Kakao, Google, Resend
+   │  │                                  ├──▶ Naver Maps and local search
+   │  └── WebSocket ◀── Ably ◀───────────┘ publishes signals after each write
    │
    └── photos (presigned upload) ──▶ Supabase Storage
 ```
 
-Pages are Server Components that read the database with Prisma and are cached by tag, so the feed loads from the cache and is refreshed the moment a listing changes. Every write goes through a Server Action that checks the session, the user's role and Kakao link, and the input before touching the database. Photos never pass through the server: the browser uploads them straight to storage with a short-lived signed link, and the database keeps only the file key. Chat uses polling that pauses when the tab is hidden and slows down while idle.
+Pages are Server Components that read the database with Prisma and are cached by tag, so the feed loads from the cache and is refreshed the moment a listing changes. Every write goes through a Server Action that checks the session, the user's role and Kakao link, and the input before touching the database. Photos never pass through the server: the browser uploads them straight to storage with a short-lived signed link, and the database keeps only the file key.
+
+Live updates go over a WebSocket to Ably. After a write commits, the server publishes a small signal such as "room X changed" or "you have a new notification", never the message text. The browser then reloads that piece of data through the same Server Actions, so every permission check stays on our server. Each logged-in user gets a short-lived token from a Server Action that re-checks the session, chat membership, blocks and suspension on every renewal. The token lets them listen only to their own channel and the chats they belong to, and send typing signals only where they may chat. The Ably SDK loads only for logged-in users. Polling stays on as a safety net: it pauses when the tab is hidden, slows down while idle, and runs less often while the socket is connected. Without an Ably key, the app works the same, on polling alone.
 
 ## Getting started
 
@@ -108,6 +113,7 @@ See [`.env.example`](.env.example) for the full list. The important ones:
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | optional | Google sign-in |
 | `NEXT_PUBLIC_NAVER_MAP_CLIENT_ID`, `NAVER_MAP_CLIENT_SECRET` | optional | Maps and reverse geocoding |
 | `NAVER_SEARCH_CLIENT_ID`, `NAVER_SEARCH_CLIENT_SECRET` | optional | Meet-up place search |
+| `ABLY_API_KEY` | optional | Live updates over WebSockets. The full `appId.keyId:secret` key from your Ably app, server only |
 | `CRON_SECRET` | yes (production) | Protects the nightly purge route |
 | `DEV_LOGIN_CODES` | optional | Local only: prints sign-in codes in the terminal instead of emailing them |
 
@@ -143,8 +149,10 @@ src/
     (auth)/            Login, email code, onboarding, admin code, account restore
     admin/             Dashboard, reports, listings, users, reviews, audit log
     api/               Better Auth route, cron purge route
-  components/          UI by area (ui, listing, chat, admin, profile, ...)
+  components/          UI by area (ui, listing, chat, admin, profile, realtime, ...)
+  hooks/               Client hooks: polling, realtime subscriptions and typing
   lib/                 Server logic by area: queries and server actions
+    realtime/          Ably: channel and event rules, server publishing, tokens, the browser connection
   constants/           Fixed texts, categories, limits, legal texts
   config/site.ts       Brand name, test mode, legal details
   proxy.ts             Login redirects
@@ -164,6 +172,12 @@ Unit tests (Vitest) cover:
 - The rate limiter: limits, window reset and concurrent hits, with its SQL running on an in-process Postgres (PGlite)
 - Chat authorization: only the buyer and seller of a chat can send, offer, reply, edit, delete, mute or read in it, and offer replies are refused across a block
 - Photo uploads: only accounts that may sell get upload links, and wrong file types, oversized files and malformed requests are refused
+- Realtime:
+  - forged or malformed signals are dropped, and typing is accepted only from the other person in the chat
+  - tokens cover only the user's own channel and chats, with no typing rights when suspended or blocked
+  - an invalid Ably key turns realtime off without breaking the action that publishes
+  - chat writes send signals without any message text
+  - typing signals are throttled
 - Price and time formatting, and device names
 
 GitHub Actions runs lint, the tests, a typecheck and a production build (against a throwaway Postgres) on every push and pull request.
