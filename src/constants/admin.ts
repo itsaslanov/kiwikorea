@@ -13,14 +13,23 @@ export const MODERATION = {
 /** A6 "Abusive words" flag: a review whose text contains one of these (whole word, any case). Edit freely. */
 export const REVIEW_FLAG_WORDS = ["idiot", "stupid", "moron", "scammer", "liar", "fuck", "fucking", "shit", "bitch", "asshole"] as const;
 
+/**
+ * Admin navigation: desktop sidebar (all), mobile bottom tab bar (`tab: true`), the rest under "More" on mobile.
+ * Icons are names from src/components/ui/Icon.tsx.
+ */
 export const ADMIN_NAV = [
-  { href: "/admin", label: "Dashboard" },
-  { href: "/admin/reports", label: "Reports" },
-  { href: "/admin/listings", label: "Listings" },
-  { href: "/admin/users", label: "Users" },
-  { href: "/admin/reviews", label: "Reviews" },
-  { href: "/admin/audit-log", label: "Audit log" },
+  { href: "/admin", label: "Dashboard", icon: "home", tab: true },
+  { href: "/admin/reports", label: "Reports", icon: "flag", tab: true },
+  { href: "/admin/listings", label: "Listings", icon: "tag", tab: true },
+  { href: "/admin/users", label: "Users", icon: "user", tab: true },
+  { href: "/admin/reviews", label: "Reviews", icon: "star", tab: false },
+  { href: "/admin/audit-log", label: "Audit log", icon: "clock", tab: false },
 ] as const;
+
+/** The current admin section: "/admin" only on the dashboard itself, others by prefix. */
+export function isAdminNavActive(pathname: string, href: string) {
+  return href === "/admin" ? pathname === "/admin" : pathname === href || pathname.startsWith(`${href}/`);
+}
 
 /** Audit log labels + badge tone (A7 "Action" column). */
 export const ACTION_LABELS = {
@@ -40,6 +49,10 @@ export const ACTION_LABELS = {
 export const ADMIN_COPY = {
   admin: "Admin",
   roleAdmin: "Admin",
+  /** Mobile navigation. */
+  nav: { label: "Admin", more: "More", moreTitle: "More", backToSite: "Back to site" },
+  /** Mobile master–detail (Reports): back from a report to the queue. */
+  backToQueue: "All reports",
   reportsTitle: "Reports",
   reportsIntro: "Sorted by number of reports, then oldest first",
   filters: { all: "All", listing: "Listings", user: "Users", hidden: "Auto-hidden" },

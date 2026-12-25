@@ -1,13 +1,11 @@
 // Fixed UI texts (English only for v1).
 
 export const HOME_COPY = {
-  mobileHeadline: "What are you looking for today?",
   mobileSearchPlaceholder: "Bikes, desks, phones…",
   desktopSearchPlaceholder: "Search bikes, desks, phones…",
   eyebrow: "Second-hand across Korea",
+  /** Screen-reader-only page heading (the home page shows no visible title). */
   headline: "Good things, second time around",
-  // Figma text is cut off after "in yo…"; ending assumed. Confirm the full sentence.
-  intro: "Buy and sell with people all over Korea, in your own language.",
   allLocations: "All of Korea",
   allCategoriesChip: "All",
   allCategoriesSidebar: "All items",
@@ -18,6 +16,31 @@ export const HOME_COPY = {
   loading: "Loading…",
   loadFailed: "Couldn't load more listings. Try again.",
   empty: "No items match these filters yet.",
+} as const;
+
+/** "Shop by budget" on the home page (BudgetBar). */
+export const BUDGET_COPY = {
+  title: "Shop by budget",
+  hint: "Pick an amount and see what you can get",
+  free: "Free",
+  custom: "Other amount",
+  customLabel: "Your budget in won",
+  customPlaceholder: "e.g. 75000",
+  show: "Show items",
+  cancel: "Cancel",
+  invalid: "Enter an amount in won, like 75000.",
+  /** Phone sheet for "Other amount". */
+  sheetTitle: "Your budget",
+  sheetHint: "Show items at or under this amount, most for your money first.",
+  quickAdd: (amount: string) => `+${amount}`,
+  quickAddLabel: "Add to the amount",
+  /** Results heading + active chip while a budget is set. */
+  upTo: (amount: string) => `Up to ${amount}`,
+  freeTitle: "Free items",
+  clear: "Clear budget",
+  /** Empty results for a budget. */
+  empty: (amount: string) => `Nothing up to ${amount} right now. Try a higher budget or another area.`,
+  emptyFree: "No free items right now. Check back soon, new ones are added every day.",
 } as const;
 
 export const FILTER_COPY = {

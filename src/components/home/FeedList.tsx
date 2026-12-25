@@ -15,7 +15,7 @@ import { feedGridClass } from "./grid";
 // button takes over so the footer stays reachable (product rule).
 // A failed load stops auto-loading and shows the button as a retry (an error thrown inside the transition would
 // otherwise replace the whole feed with the error page).
-export function FeedList({ initialItems, initialCursor, query }: { initialItems: FeedCard[]; initialCursor: string | null; query: string }) {
+export function FeedList({ initialItems, initialCursor, query, emptyText = HOME_COPY.empty }: { initialItems: FeedCard[]; initialCursor: string | null; query: string; emptyText?: string }) {
   const [items, setItems] = useState(initialItems);
   const [cursor, setCursor] = useState(initialCursor);
   const [pages, setPages] = useState(1);
@@ -52,7 +52,7 @@ export function FeedList({ initialItems, initialCursor, query }: { initialItems:
   });
 
   if (items.length === 0) {
-    return <p className="type-body-m py-12 text-center text-muted">{HOME_COPY.empty}</p>;
+    return <p className="type-body-m mx-auto max-w-sm py-12 text-center text-balance text-muted">{emptyText}</p>;
   }
 
   return (
@@ -70,6 +70,8 @@ export function FeedList({ initialItems, initialCursor, query }: { initialItems:
             price={l.price}
             condition={l.condition}
             likes={l.likes}
+            chats={l.chats}
+            views={l.views}
             photoUrl={l.photoUrl}
             status={l.status}
             meta={l.meta}

@@ -9,6 +9,7 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { ListingDetailSkeleton } from "@/components/loading/skeletons";
 import { ListingGallery } from "@/components/listing/ListingGallery";
+import { ViewCounter } from "@/components/listing/ViewCounter";
 import { ShowMoreText } from "@/components/listing/ShowMoreText";
 import { Badge } from "@/components/ui/Badge";
 import { buttonStyles } from "@/components/ui/Button";
@@ -89,10 +90,12 @@ async function ListingView({ params }: { params: Promise<{ id: string }> }) {
   if (viewerId && viewerId !== listing.sellerId && (await isBlockedBetween(viewerId, listing.sellerId))) notFound();
   // Hidden by moderation: only the seller and admins can still open it.
   if (listing.hiddenAt && viewerId !== listing.sellerId && session?.user.role !== "admin") notFound();
-  const [salesCount, more, saveCount, savedByViewer, sellerRating, sellerVerified] = await Promise.all([
+  const [salesCount, more, saveCount, chatCount, savedByViewer, sellerRating, sellerVerified] = await Promise.all([
     getSellerSalesCount(listing.sellerId),
     getMoreFromSeller(listing.sellerId, listing.id, now, viewerId),
     prisma.favorite.count({ where: { listingId: listing.id } }),
+    // Chats that actually started (a room exists only after someone opens it; count the ones with a message).
+    prisma.chatRoom.count({ where: { listingId: listing.id, lastMessageAt: { not: null } } }),
     viewerId ? prisma.favorite.findUnique({ where: { userId_listingId: { userId: viewerId, listingId: listing.id } }, select: { userId: true } }) : null,
     getRatingSummary(listing.sellerId),
     isKakaoVerified(listing.sellerId),
@@ -148,10 +151,14 @@ async function ListingView({ params }: { params: Promise<{ id: string }> }) {
           <section className="flex flex-col gap-2">
             <h2 className="type-h3 text-ink-strong">{T.about}</h2>
             <ShowMoreText text={listing.description} />
-            {/* M2 / D2 "stats" (only saves exist so far; chats + views come later) */}
-            <div className="flex items-center gap-3 pt-1">
+            {/* M2 / D2 "stats": chats · saves · views (views: one per person per day, never the seller's own). */}
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-1">
+              <MetaItem icon="chat">{T.chats(chatCount)}</MetaItem>
               <MetaItem icon="heart">{T.saves(saveCount)}</MetaItem>
+              <MetaItem icon="eye">{T.views(listing.viewCount)}</MetaItem>
             </div>
+            {/* Counts this visit once it has loaded in the browser (the seller's own visits don't count). */}
+            {!isOwner && <ViewCounter listingId={listing.id} />}
           </section>
 
           {/* D2 actions: Chat (Primary L, fill). Mobile has the fixed action bar instead. */}

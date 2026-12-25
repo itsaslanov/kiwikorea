@@ -127,6 +127,9 @@ model Listing {
   updatedAt    DateTime      @updatedAt
   /// Soft delete: never hard delete listings.
   deletedAt    DateTime?
+  /// Views shown on the listing page: one per person per day, never the seller's own (src/lib/listings/views.ts).
+  /// Increased with raw SQL so it doesn't touch updatedAt (the edit form's "changed elsewhere" check relies on it).
+  viewCount    Int           @default(0)
 
   photos        ListingPhoto[]
   favorites     Favorite[]

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { AdminHeader } from "@/components/admin/AdminHeader";
+import { DESKTOP_TABLE, EMPTY, MOBILE_LIST } from "@/components/admin/layout";
 import { Avatar } from "@/components/ui/Avatar";
 import { Badge } from "@/components/ui/Badge";
 import { Icon } from "@/components/ui/Icon";
@@ -12,7 +13,8 @@ import { getUsers } from "@/lib/admin/queries";
 import { cn } from "@/lib/cn";
 import { avatarUrl } from "@/lib/storage";
 
-// A4 · Users: table (card, border, radius 16). Row padding 12/20, gap 16. ?q= searches name or email.
+// A4 · Users: table (card, border, radius 16; row padding 12/20, gap 16) on desktop, row list on phones.
+// ?q= searches name or email.
 const COLS = "grid grid-cols-[minmax(0,1fr)_170px_120px_80px_80px_170px_90px_24px] items-center gap-4 px-5 py-3";
 
 export default function UsersPage({ searchParams }: PageProps<"/admin/users">) {
@@ -33,7 +35,8 @@ async function Users({ searchParams }: { searchParams: PageProps<"/admin/users">
   return (
     <>
       <AdminHeader title={T.usersTitle} subtitle={T.accounts(total)} q={query} />
-      <div className="overflow-x-auto rounded-lg border border-line bg-card">
+      {/* Desktop: the full table. */}
+      <div className={DESKTOP_TABLE}>
         <div className="min-w-[1000px]">
           <div className={cn(COLS, "type-meta bg-surface text-muted")}>
             <span>{T.cols.user}</span>
@@ -45,7 +48,7 @@ async function Users({ searchParams }: { searchParams: PageProps<"/admin/users">
             <span>{T.cols.joined}</span>
             <span />
           </div>
-          {users.length === 0 && <p className="type-body-m p-10 text-center text-muted">{T.noUsers}</p>}
+          {users.length === 0 && <p className={EMPTY}>{T.noUsers}</p>}
           {users.map((u) => {
             const chip = userStatusChip(u, now);
             const reports = u._count.reportsAgainst;
@@ -75,6 +78,35 @@ async function Users({ searchParams }: { searchParams: PageProps<"/admin/users">
           })}
         </div>
       </div>
+
+      {/* Phones: one tappable row per person with what decides "look closer": status, verification, reports. */}
+      <ul className={MOBILE_LIST}>
+        {users.length === 0 && <li className={EMPTY}>{T.noUsers}</li>}
+        {users.map((u) => {
+          const chip = userStatusChip(u, now);
+          const reports = u._count.reportsAgainst;
+          return (
+            <li key={u.id} className="border-b border-line last:border-b-0">
+              <Link href={`/admin/users/${u.id}`} className="flex items-center gap-3 px-4 py-3.5 active:bg-surface">
+                <Avatar size={40} src={avatarUrl(u.image)} />
+                <div className="flex min-w-0 flex-1 flex-col gap-1">
+                  <span className="type-label-m flex items-center gap-1.5 text-ink-strong">
+                    <span className="truncate">{u.name || T.noName}</span>
+                    {u.role === "admin" && <Badge>{T.roleAdmin}</Badge>}
+                  </span>
+                  <span className="type-meta truncate text-muted">{u.email}</span>
+                  <span className="flex flex-wrap items-center gap-1.5">
+                    <Badge tone={chip.tone}>{chip.label}</Badge>
+                    {u.accounts.length > 0 && <Badge tone="success">Kakao</Badge>}
+                    {reports > 0 && <span className="type-label-s text-danger">{T.reportsCount(reports)}</span>}
+                  </span>
+                </div>
+                <Icon name="chevron-right" size={18} className="text-muted" />
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
     </>
   );
 }

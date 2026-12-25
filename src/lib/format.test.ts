@@ -1,5 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { formatListingPrice, formatPrice, formatTimeAgo } from "./format";
+import { formatCount, formatListingPrice, formatPrice, formatTimeAgo } from "./format";
+
+describe("formatCount", () => {
+  it("shows small counts exactly and large ones compactly", () => {
+    expect(formatCount(0)).toBe("0");
+    expect(formatCount(7)).toBe("7");
+    expect(formatCount(999)).toBe("999");
+    expect(formatCount(1000)).toBe("1K");
+    expect(formatCount(1234)).toBe("1.2K");
+    expect(formatCount(15_400)).toBe("15.4K");
+    expect(formatCount(1_100_000)).toBe("1.1M");
+  });
+});
 
 describe("formatPrice", () => {
   it("formats integer KRW with ₩ and commas", () => {

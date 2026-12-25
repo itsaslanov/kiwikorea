@@ -1,3 +1,4 @@
+import { ADMIN_MAIN } from "@/components/admin/AdminShell";
 import { feedGridClass } from "@/components/home/grid";
 import { Skeleton, SkeletonRegion } from "@/components/ui/Skeleton";
 import { cn } from "@/lib/cn";
@@ -12,10 +13,15 @@ export function CardGridSkeleton({ count = 8 }: { count?: number }) {
   return (
     <div className={feedGridClass}>
       {range(count).map((i) => (
+        // Same frame as ListingCard (photo, then title · price · condition · where/when), so nothing jumps when it loads.
         <div key={i} className="flex flex-col gap-3">
           <Skeleton className="aspect-[4/5] rounded-md" />
-          <Skeleton className="h-4 w-3/4" />
-          <Skeleton className="h-4 w-1/2" />
+          <div className="flex flex-col gap-2">
+            <Skeleton className="h-4 w-3/4" />
+            <Skeleton className="h-5 w-1/2" />
+            <Skeleton className="h-3 w-1/3" />
+            <Skeleton className="h-3 w-2/5" />
+          </div>
         </div>
       ))}
     </div>
@@ -320,18 +326,23 @@ export function AuthCardSkeleton() {
 
 /** Admin shell (A1–A7) while the admin check runs: sidebar + header + panel. */
 export function AdminShellSkeleton() {
+  // Same frame as AdminShell: fixed sidebar on desktop, top bar + tab bar on phones.
   return (
-    <SkeletonRegion className="flex min-h-screen flex-1 bg-bg">
-      <div className="sticky top-0 flex h-screen w-[248px] shrink-0 flex-col gap-3 border-r border-line bg-card px-4 py-6">
+    <SkeletonRegion className="min-h-dvh flex-1 bg-bg lg:pl-[248px]">
+      <div className="fixed inset-y-0 left-0 hidden w-[248px] flex-col gap-3 border-r border-line bg-card px-4 py-6 lg:flex">
         <Skeleton className="mb-4 h-8 w-32" />
-        {range(7).map((i) => (
+        {range(6).map((i) => (
           <Skeleton key={i} className="h-10 rounded-md" />
         ))}
       </div>
-      <div className="flex min-w-0 flex-1 flex-col gap-6 px-10 pt-8 pb-12">
+      <div className="sticky top-0 flex h-14 items-center gap-2 border-b border-line bg-card px-4 lg:hidden">
+        <Skeleton className="h-6 w-28" />
+      </div>
+      <div className={ADMIN_MAIN}>
         <Skeleton className="h-9 w-56" />
         <Skeleton className="h-96 rounded-lg" />
       </div>
+      <div className="fixed inset-x-0 bottom-0 h-[68px] border-t border-line bg-card lg:hidden" />
     </SkeletonRegion>
   );
 }

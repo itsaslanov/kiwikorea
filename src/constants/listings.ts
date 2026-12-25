@@ -78,6 +78,9 @@ export const LISTING_COPY = {
   conditionLabel: "Condition",
   priceLabel: "Price",
   saves: (n: number) => (n === 1 ? "1 save" : `${n} saves`),
+  /** Listing stats row (M2 / D2), next to saves. */
+  chats: (n: number) => (n === 1 ? "1 chat" : `${n} chats`),
+  views: (n: number) => (n === 1 ? "1 view" : `${n.toLocaleString("en-US")} views`),
 } as const;
 
 export const MY_LISTINGS_COPY = {

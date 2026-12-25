@@ -8,6 +8,12 @@ export function formatListingPrice(krw: number) {
   return krw === 0 ? "Free" : formatPrice(krw);
 }
 
+// Small counts on cards (views, chats): exact up to 999, then "1.2K", "15K", "1.1M" so a narrow card never wraps.
+const compact = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 });
+export function formatCount(n: number) {
+  return n < 1000 ? String(n) : compact.format(n);
+}
+
 // Short relative time for cards: "now", "5m", "2h", "3d", "4w", then a date.
 export function formatTimeAgo(date: Date, now: Date = new Date()) {
   const minutes = Math.floor((now.getTime() - date.getTime()) / 60_000);

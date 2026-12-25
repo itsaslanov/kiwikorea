@@ -3,6 +3,7 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { AdminHeader } from "@/components/admin/AdminHeader";
+import { SCROLL_ROW } from "@/components/admin/layout";
 import { ReportDecision } from "@/components/admin/ReportDecision";
 import { Avatar } from "@/components/ui/Avatar";
 import { Badge } from "@/components/ui/Badge";
@@ -36,21 +37,25 @@ async function Reports({ searchParams }: { searchParams: PageProps<"/admin/repor
   const { items, counts } = await getReportQueue(filter);
 
   const [selType, selId] = typeof sp.target === "string" ? sp.target.split(":") : [];
-  const selected = items.find((i) => i.type === selType && i.targetId === selId) ?? items[0];
+  const picked = items.find((i) => i.type === selType && i.targetId === selId);
+  // Desktop shows queue + detail side by side (first report preselected). Phones show one at a time: the queue,
+  // or the report someone tapped (?target=), with a way back.
+  const selected = picked ?? items[0];
   const now = new Date();
   const href = (f: ReportFilter, target?: string) => `/admin/reports?${new URLSearchParams({ ...(f !== "all" && { filter: f }), ...(target && { target }) })}`;
 
   return (
     <>
-      {/* filters: chips padding 6/12, pill, Label/S. Selected = ink-strong bg. Auto-hidden = danger tint. */}
-      <div className="flex flex-wrap gap-2">
+      {/* filters: chips padding 6/12, pill, Label/S. Selected = ink-strong bg. Auto-hidden = danger tint.
+          Phones: one row that scrolls sideways (edge to edge) instead of wrapping. Hidden while a report is open there. */}
+      <div className={cn(SCROLL_ROW, picked && "max-lg:hidden")}>
         {FILTERS.map((f) => (
           <Link
             key={f}
             href={href(f)}
             aria-current={f === filter ? "page" : undefined}
             className={cn(
-              "type-label-s rounded-pill px-3 py-1.5",
+              "type-label-s shrink-0 rounded-pill px-3 py-2 whitespace-nowrap sm:py-1.5",
               f === filter ? "bg-ink-strong text-card" : f === "hidden" ? "bg-danger-soft text-danger" : "bg-surface text-muted hover:text-ink",
             )}
           >
@@ -62,13 +67,13 @@ async function Reports({ searchParams }: { searchParams: PageProps<"/admin/repor
       {items.length === 0 ? (
         <p className="type-body-m rounded-lg border border-line bg-card p-10 text-center text-muted">{T.noReports}</p>
       ) : (
-        <div className="flex items-start gap-4">
-          <ul className="w-[420px] shrink-0 overflow-hidden rounded-lg border border-line bg-card">
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
+          <ul className={cn("w-full overflow-hidden rounded-lg border border-line bg-card lg:w-[420px] lg:shrink-0", picked && "max-lg:hidden")}>
             {items.map((r) => {
               const active = r === selected;
               return (
                 <li key={r.key} className="border-b border-line last:border-b-0">
-                  <Link href={href(filter, r.key)} aria-current={active ? "true" : undefined} className={cn("flex gap-3 px-5 py-4", active ? "bg-surface" : "hover:bg-surface")}>
+                  <Link href={href(filter, r.key)} aria-current={active ? "true" : undefined} className={cn("flex gap-3 px-4 py-4 sm:px-5", active ? "lg:bg-surface" : "hover:bg-surface")}>
                     {r.type === "listing" ? <Thumb photoKey={r.photoKey} size={48} /> : <Avatar size={48} />}
                     <div className="flex min-w-0 flex-1 flex-col gap-1">
                       <div className="flex gap-1.5">
@@ -86,7 +91,7 @@ async function Reports({ searchParams }: { searchParams: PageProps<"/admin/repor
               );
             })}
           </ul>
-          {selected && <Detail type={selected.type} targetId={selected.targetId} backHref={href(filter)} now={now} />}
+          {selected && <Detail type={selected.type} targetId={selected.targetId} backHref={href(filter)} now={now} className={picked ? undefined : "max-lg:hidden"} />}
         </div>
       )}
     </>
@@ -105,22 +110,27 @@ function Thumb({ photoKey, size }: { photoKey: string | null; size: 48 | 96 }) {
   );
 }
 
-async function Detail({ type, targetId, backHref, now }: { type: "listing" | "user"; targetId: string; backHref: string; now: Date }) {
+async function Detail({ type, targetId, backHref, now, className }: { type: "listing" | "user"; targetId: string; backHref: string; now: Date; className?: string }) {
   const [t, session] = await Promise.all([getReportTarget(type, targetId), getSession()]);
   if (!t) return null;
   const listing = t.listing;
   const isSelf = session?.user.id === t.user.id;
 
   return (
-    <section className="flex min-w-0 flex-1 flex-col gap-5 rounded-lg border border-line bg-card p-6">
-      <div className="flex gap-4">
+    <section className={cn("flex min-w-0 flex-1 flex-col gap-5 rounded-lg border border-line bg-card p-4 sm:p-6", className)}>
+      {/* Phones: the detail replaces the queue, so give a way back. */}
+      <Link href={backHref} className="type-label-m -mt-1 flex items-center gap-1 self-start py-1 text-ink-strong lg:hidden">
+        <Icon name="chevron-left" size={18} />
+        {T.backToQueue}
+      </Link>
+      <div className="flex gap-3 sm:gap-4">
         {listing ? <Thumb photoKey={listing.photos[0]?.key ?? null} size={96} /> : <Avatar size={72} />}
         <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-          <div className="flex gap-1.5">
+          <div className="flex flex-wrap gap-1.5">
             <Badge>{listing ? T.typeListing : T.typeUser}</Badge>
             {listing?.hiddenAt && <Badge tone="danger">{listing.hiddenReason === "auto" ? T.autoHidden : T.hidden}</Badge>}
           </div>
-          <h2 className="type-h2 text-ink-strong">
+          <h2 className="type-h3 break-words text-ink-strong sm:type-h2">
             {listing ? `${listing.title} – ${formatListingPrice(listing.price)}` : t.user.name}
           </h2>
           {listing && (
@@ -131,7 +141,7 @@ async function Detail({ type, targetId, backHref, now }: { type: "listing" | "us
           <p className="type-body-s text-ink">
             {listing ? T.seller(t.user.name) : T.typeUser} · joined {formatTimeAgo(t.user.createdAt, now)} ago
           </p>
-          <div className="flex gap-4 pt-1">
+          <div className="flex flex-wrap gap-x-4 gap-y-1 pt-1">
             {listing && (
               <Link href={`/listings/${listing.id}`} target="_blank" className="type-label-s text-ink-strong underline">
                 {T.openListing}

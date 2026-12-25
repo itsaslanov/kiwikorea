@@ -20,25 +20,38 @@ ON CONFLICT ("key") DO UPDATE SET
   "lastRequest" = CASE WHEN "RateLimit"."lastRequest" <= $3::bigint - $4::bigint THEN $3::bigint ELSE "RateLimit"."lastRequest" END
 RETURNING "count", "lastRequest"`;
 
-/** Counter key. IPs are hashed so the table never holds an address. */
+/** Who a counter is for: "user:<id>", or "ip:<sha256>" so the table never holds an address. */
+export function subjectKey(subject: RateLimitSubject) {
+  return "userId" in subject ? `user:${subject.userId}` : `ip:${createHash("sha256").update(subject.ip).digest("hex")}`;
+}
+
+/** Counter key for a named limit. */
 export function rateLimitKey(name: RateLimitName, subject: RateLimitSubject) {
-  const who = "userId" in subject ? `user:${subject.userId}` : `ip:${createHash("sha256").update(subject.ip).digest("hex")}`;
-  return `action|${name}|${who}`;
+  return `action|${name}|${subjectKey(subject)}`;
+}
+
+/**
+ * One atomic hit on a fixed-window counter: returns how many hits this window has had (this one included) and when
+ * the window started. count === 1 means "first time in this window" (used to count a listing view once a day).
+ * Windows must stay ≤ 24 h: the daily purge deletes counters older than a day.
+ */
+export async function hitCounter(key: string, windowMs: number, now = Date.now()) {
+  const rows = await prisma.$queryRawUnsafe<{ count: number | bigint; lastRequest: number | bigint | string }[]>(
+    HIT_SQL,
+    randomUUID(),
+    key,
+    String(now),
+    String(windowMs),
+  );
+  return { count: Number(rows[0].count), windowStart: Number(rows[0].lastRequest) };
 }
 
 /** Counts one hit of `name` for this user (or IP). Returns ok: false with a friendly message when over the limit. */
 export async function rateLimit(name: RateLimitName, subject: RateLimitSubject, now = Date.now()): Promise<RateLimitResult> {
   const { max, windowSeconds } = RATE_LIMITS[name];
   const windowMs = windowSeconds * 1000;
-  const rows = await prisma.$queryRawUnsafe<{ count: number | bigint; lastRequest: number | bigint | string }[]>(
-    HIT_SQL,
-    randomUUID(),
-    rateLimitKey(name, subject),
-    String(now),
-    String(windowMs),
-  );
-  const count = Number(rows[0].count);
+  const { count, windowStart } = await hitCounter(rateLimitKey(name, subject), windowMs, now);
   if (count <= max) return { ok: true };
-  const retryAfterSeconds = Math.max(1, Math.ceil((Number(rows[0].lastRequest) + windowMs - now) / 1000));
+  const retryAfterSeconds = Math.max(1, Math.ceil((windowStart + windowMs - now) / 1000));
   return { ok: false, retryAfterSeconds, error: RATE_LIMIT_COPY.tooMany(name, retryAfterSeconds) };
 }

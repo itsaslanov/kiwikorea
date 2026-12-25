@@ -66,8 +66,9 @@ async function UserDetail({ params, searchParams }: PageProps<"/admin/users/[id]
         }
       />
 
-      <div className="flex items-start gap-4">
-        <section className="flex w-[340px] shrink-0 flex-col gap-3.5 rounded-lg border border-line bg-card p-6">
+      {/* Profile card beside the tabs from lg; stacked above them on phones and tablets. */}
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
+        <section className="flex w-full flex-col gap-3.5 rounded-lg border border-line bg-card p-4 sm:p-6 lg:w-[340px] lg:shrink-0">
           <Avatar size={72} src={avatarUrl(user.image)} />
           <h2 className="type-h2 break-words text-ink-strong">{name}</h2>
           <div className="flex flex-wrap gap-1.5">
@@ -86,7 +87,7 @@ async function UserDetail({ params, searchParams }: PageProps<"/admin/users/[id]
         </section>
 
         <div className="flex min-w-0 flex-1 flex-col gap-4">
-          <Tabs className="gap-7">
+          <Tabs className="no-scrollbar gap-5 overflow-x-auto sm:gap-7">
             {TABS.map((t) => (
               <Tab key={t} href={`/admin/users/${user.id}${t === "reports" ? "" : `?tab=${t}`}`} selected={t === tab} count={counts[t]}>
                 {T.tabs[t]}
@@ -94,13 +95,13 @@ async function UserDetail({ params, searchParams }: PageProps<"/admin/users/[id]
             ))}
           </Tabs>
 
-          {counts[tab] === 0 && <p className="type-body-m rounded-lg border border-line bg-card p-10 text-center text-muted">{T.noActions}</p>}
+          {counts[tab] === 0 && <p className="type-body-m rounded-lg border border-line bg-card p-8 text-center text-muted sm:p-10">{T.noActions}</p>}
 
           {tab === "reports" &&
             d.reports.map((r) => (
-              <article key={r.id} className="flex flex-col gap-2 rounded-lg border border-line bg-card p-6">
+              <article key={r.id} className="flex flex-col gap-2 rounded-lg border border-line bg-card p-4 sm:p-6">
                 <div className="flex items-center gap-2">
-                  <span className="type-label-m flex-1 text-ink-strong">{r.reasonLabel}</span>
+                  <span className="type-label-m min-w-0 flex-1 text-ink-strong">{r.reasonLabel}</span>
                   {r.status !== "open" && <Badge>{T.reportStatus[r.status]}</Badge>}
                   <span className="type-meta text-muted">{formatAdminDay(r.createdAt)}</span>
                 </div>
@@ -108,7 +109,7 @@ async function UserDetail({ params, searchParams }: PageProps<"/admin/users/[id]
                   {T.reportedBy(r.reporter.name)}
                   {r.listing && ` · ${r.listing.title}`}
                 </span>
-                <p className="type-body-s text-ink">{r.details ? `“${r.details}”` : T.noNote}</p>
+                <p className="type-body-s break-words text-ink">{r.details ? `“${r.details}”` : T.noNote}</p>
               </article>
             ))}
 
@@ -116,12 +117,14 @@ async function UserDetail({ params, searchParams }: PageProps<"/admin/users/[id]
             <ul className="overflow-hidden rounded-lg border border-line bg-card">
               {d.listings.map((l) => (
                 <li key={l.id} className="border-b border-line last:border-b-0">
-                  <Link href={`/listings/${l.id}`} target="_blank" className="flex items-center gap-3 px-5 py-3 hover:bg-surface">
-                    <span className="type-label-m min-w-0 flex-1 truncate text-ink-strong">{l.title}</span>
+                  <Link href={`/listings/${l.id}`} target="_blank" className="flex items-center gap-2 px-4 py-3 hover:bg-surface sm:gap-3 sm:px-5">
+                    <span className="flex min-w-0 flex-1 flex-col gap-0.5 sm:flex-row sm:items-center sm:gap-3">
+                      <span className="type-label-m min-w-0 truncate text-ink-strong sm:flex-1">{l.title}</span>
+                      <span className="type-body-s text-ink sm:w-28 sm:text-right">{formatListingPrice(l.price)}</span>
+                    </span>
                     {l.hiddenAt && <Badge tone="danger">{T.hidden}</Badge>}
                     <Badge tone={l.status === "active" ? "success" : l.status === "reserved" ? "info" : "neutral"}>{T.listingStatus[l.status]}</Badge>
-                    <span className="type-body-s w-28 text-right text-ink">{formatListingPrice(l.price)}</span>
-                    <span className="type-meta w-16 text-right text-muted">{formatAdminDay(l.createdAt)}</span>
+                    <span className="type-meta hidden w-16 text-right text-muted sm:inline">{formatAdminDay(l.createdAt)}</span>
                   </Link>
                 </li>
               ))}
@@ -130,7 +133,7 @@ async function UserDetail({ params, searchParams }: PageProps<"/admin/users/[id]
 
           {tab === "actions" &&
             d.actions.map((a) => (
-              <article key={a.id} className="flex flex-col gap-2 rounded-lg border border-line bg-card p-6">
+              <article key={a.id} className="flex flex-col gap-2 rounded-lg border border-line bg-card p-4 sm:p-6">
                 <div className="flex items-center gap-2">
                   <Badge tone={ACTION_LABELS[a.action].tone}>{ACTION_LABELS[a.action].label}</Badge>
                   <span className="type-body-s flex-1 text-muted">{a.admin.name}</span>

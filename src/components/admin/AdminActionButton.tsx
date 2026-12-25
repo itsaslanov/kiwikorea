@@ -24,7 +24,8 @@ export function AdminActionButton({ action, label, tone = "muted", confirm }: { 
         });
       }}
       className={cn(
-        "type-label-m relative z-10 justify-self-end rounded-sm px-2 py-1 hover:bg-surface disabled:opacity-50",
+        // Phones/tablets: a 40px-high tap target; desktop keeps the compact table button.
+        "type-label-m relative z-10 justify-self-end rounded-sm px-3 py-1 hover:bg-surface disabled:opacity-50 max-lg:min-h-10 lg:px-2",
         error ? "text-danger underline" : tone === "danger" ? "text-danger" : "text-muted hover:text-ink",
       )}
     >

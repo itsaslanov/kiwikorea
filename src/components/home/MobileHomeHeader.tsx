@@ -6,7 +6,7 @@ import { NotificationBell } from "@/components/notifications/NotificationBell";
 import { HOME_COPY } from "@/constants/copy";
 
 // Figma M1: "app bar" (56, padding 0/16, wordmark + bell 44) and
-// "search block" (padding 16/16/0/16, gap 16): H1 headline, search field, location.
+// "search block" (padding 16/16/0/16, gap 16): search field, location. No visible headline (kept simple).
 export function MobileHomeHeader() {
   return (
     <div className="bg-card lg:hidden">
@@ -16,8 +16,6 @@ export function MobileHomeHeader() {
       </div>
 
       <div className="flex flex-col gap-4 px-4 pt-4 pb-4">
-        <p className="type-h1 text-ink-strong">{HOME_COPY.mobileHeadline}</p>
-
         {/* search field: 52 high, pill, padding 0/6/0/16, gap 12 */}
         <Form action="/search" role="search" className="flex h-[52px] items-center gap-3 rounded-pill border border-line bg-card pr-1.5 pl-4 focus-within:border-ink-strong">
           <Icon name="search" size={20} className="text-ink" />
