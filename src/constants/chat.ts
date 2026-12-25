@@ -1,4 +1,4 @@
-// Chat (polling for v1) + Make offer (Figma M3 / M7 / M8 / M29 / M35, D3 / D7 / D8).
+// Chat (realtime signals + polling as the safety net) + Make offer (Figma M3 / M7 / M8 / M29 / M35, D3 / D7 / D8).
 
 export const CHAT_CONFIG = {
   /** Open chat room: poll every 3s, doubling while nothing new arrives, up to 30s. */
@@ -32,6 +32,9 @@ export const CHAT_COPY = {
   seller: "Seller",
   memberSince: (year: number) => `Member since ${year}`,
   writeMessage: "Write a message…",
+  /** Live typing: announced to screen readers; the header subtitle shows the short form. */
+  typing: (name: string) => `${name} is typing…`,
+  typingShort: "typing…",
   send: "Send",
   sending: "Sending…",
   failed: "Not sent. Tap to retry.",

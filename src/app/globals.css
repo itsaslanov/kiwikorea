@@ -62,6 +62,30 @@
   --radius-pill: 999px;
 }
 
+/* Motion: chat typing indicator (three dots wave, bubble rises in). Use with motion-safe: so reduced motion stays still. */
+@theme {
+  --animate-typing-dot: typing-dot 1.2s ease-in-out infinite;
+  --animate-rise-in: rise-in 160ms ease-out;
+  @keyframes typing-dot {
+    0%,
+    60%,
+    100% {
+      opacity: 0.35;
+      transform: translateY(0);
+    }
+    30% {
+      opacity: 1;
+      transform: translateY(-3px);
+    }
+  }
+  @keyframes rise-in {
+    from {
+      opacity: 0;
+      transform: translateY(4px);
+    }
+  }
+}
+
 /* Fonts: loaded with next/font in src/app/layout.tsx. */
 @theme inline {
   --font-sans: var(--font-funnel-sans);

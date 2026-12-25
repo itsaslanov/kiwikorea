@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/Button";
 import { DELETE_COPY as T } from "@/constants/profile";
 import { restoreMyAccount } from "@/lib/account/actions";
 import { authClient } from "@/lib/auth-client";
+import { disconnectRealtime } from "@/lib/realtime/client";
 
 // Restore screen buttons: "Restore my account" (Primary) · "Log out" (Tonal).
 export function RestoreAccount() {
@@ -33,6 +34,7 @@ export function RestoreAccount() {
         disabled={pending}
         onClick={async () => {
           await authClient.signOut();
+          disconnectRealtime();
           router.push("/");
           router.refresh();
         }}

@@ -10,6 +10,7 @@ import { chipStyles } from "@/components/ui/Chip";
 import { Icon } from "@/components/ui/Icon";
 import { CHAT_CONFIG, CHAT_COPY as T } from "@/constants/chat";
 import { usePolling } from "@/hooks/usePolling";
+import { usePollTiming, useUserEvents } from "@/hooks/useRealtime";
 import { cn } from "@/lib/cn";
 import { pollChatList } from "@/lib/chat/actions";
 import type { ChatListItem } from "@/lib/chat/types";
@@ -18,7 +19,7 @@ import type { ChatListItem } from "@/lib/chat/types";
 // Search (44, surface, radius 12) · filter chips All / Buying / Selling / Unread N ·
 // rows (padding 12/0, gap 12): avatar 48 · name Label/M + time Meta (brand when unread) · last message Body/S
 // (ink-strong when unread) + unread badge (20 brand circle) · listing thumb 44 radius 8. Empty: M35.
-// Polls every 15s (paused when hidden, backs off while idle).
+// Refreshes on a live "chat" signal; polling every 15s (30s+ while live updates are connected) is the safety net.
 type Filter = "all" | "buying" | "selling" | "unread";
 
 const timeFmt = new Intl.DateTimeFormat("en-US", { hour: "2-digit", minute: "2-digit", hour12: false });
@@ -33,7 +34,7 @@ export function ChatListView({ initial, variant }: { initial: ChatListItem[]; va
   const [filter, setFilter] = useState<Filter>("all");
   const [query, setQuery] = useState("");
 
-  usePolling(
+  const pollNow = usePolling(
     async () => {
       const res = await pollChatList();
       if (!res.ok) return false;
@@ -41,8 +42,10 @@ export function ChatListView({ initial, variant }: { initial: ChatListItem[]; va
       setItems(res.items);
       return changed;
     },
-    { baseMs: CHAT_CONFIG.listPollMs, maxMs: CHAT_CONFIG.maxPollMs },
+    usePollTiming({ baseMs: CHAT_CONFIG.listPollMs, maxMs: CHAT_CONFIG.maxPollMs }),
   );
+  // Live: one of my chats changed (new message, edit, read) → refresh the list now.
+  useUserEvents((event) => event.type === "chat" && pollNow());
 
   const unreadTotal = items.filter((i) => i.unread > 0).length;
   const q = query.trim().toLowerCase();
