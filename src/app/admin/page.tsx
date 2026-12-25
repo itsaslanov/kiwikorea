@@ -21,7 +21,7 @@ export default function AdminDashboardPage() {
   );
 }
 
-const card = "rounded-lg border border-line bg-card p-6";
+const card = "rounded-lg border border-line bg-card p-4 sm:p-6";
 
 async function Dashboard() {
   await connection();
@@ -39,29 +39,36 @@ async function Dashboard() {
     <>
       <AdminHeader title={T.greeting(kstHour(now), firstName)} subtitle={T.dashIntro(formatLongDay(now))} />
 
-      {/* KPIs: row gap 16; the reports card is tinted danger with "Review now". */}
-      <div className="grid grid-cols-5 gap-4">
-        <div className="flex flex-col items-start gap-2 rounded-lg bg-danger-soft p-6 text-danger">
+      {/* KPIs: phone 2-up (the open-reports card full width, it's the call to action), tablet 3-up, wide 5-up.
+          The reports card is tinted danger with "Review now". */}
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 xl:grid-cols-5">
+        <div className="col-span-2 flex flex-col gap-2 rounded-lg bg-danger-soft p-4 text-danger sm:p-6 md:col-span-1">
           <span className="type-label-m">{T.kpiOpenReports}</span>
-          <span className="type-display-l">{d.openReports}</span>
-          <span className="type-body-s">{T.kpiAutoHidden(d.autoHidden)}</span>
-          <Link href="/admin/reports" className={buttonStyles({ size: "m", className: "mt-1" })}>
-            {T.reviewNow}
-          </Link>
+          {/* Phones: count on the left, "Review now" on the right (one compact row); stacked from md. */}
+          <div className="flex items-end justify-between gap-3 md:flex-col md:items-start md:gap-2">
+            <div className="flex flex-col gap-1">
+              <span className="type-h1 sm:type-display-l">{d.openReports}</span>
+              <span className="type-body-s">{T.kpiAutoHidden(d.autoHidden)}</span>
+            </div>
+            <Link href="/admin/reports" className={buttonStyles({ size: "m", className: "shrink-0 md:mt-1" })}>
+              {T.reviewNow}
+            </Link>
+          </div>
         </div>
         {(Object.keys(T.kpis) as (keyof typeof T.kpis)[]).map((k) => {
           const { value, change } = d.kpis[k];
           return (
-            <div key={k} className={cn(card, "flex flex-col gap-1.5")}>
+            <div key={k} className={cn(card, "flex min-w-0 flex-col gap-1.5")}>
               <span className="type-body-s text-muted">{T.kpis[k]}</span>
-              <span className="type-display-l text-ink-strong">{value.toLocaleString("en-US")}</span>
+              <span className="type-h1 text-ink-strong sm:type-display-l">{value.toLocaleString("en-US")}</span>
               <span className={cn("type-meta", change === null ? "text-muted" : change < 0 ? "text-danger" : "text-brand")}>{T.vsLastWeek(change)}</span>
             </div>
           );
         })}
       </div>
 
-      <div className="flex items-start gap-4">
+      {/* Chart + "Needs attention": stacked until there's room for both (xl), attention first on phones. */}
+      <div className="flex flex-col-reverse gap-4 xl:flex-row xl:items-start">
         <section className={cn(card, "flex min-w-0 flex-1 flex-col gap-5")}>
           <div className="flex items-center justify-between">
             <h2 className="type-h3 text-ink-strong">{T.chartTitle}</h2>
@@ -70,7 +77,7 @@ async function Dashboard() {
           <ListingsChart days={d.days} />
         </section>
 
-        <section className={cn(card, "flex w-[380px] shrink-0 flex-col gap-3.5")}>
+        <section className={cn(card, "flex flex-col gap-3.5 xl:w-[380px] xl:shrink-0")}>
           <h2 className="type-h3 text-ink-strong">{T.attentionTitle}</h2>
           {attention.length === 0 && <p className="type-body-s text-muted">{T.allClear}</p>}
           {attention.map((a) => (
@@ -96,16 +103,19 @@ async function Dashboard() {
           </Link>
         </div>
         {d.recent.length === 0 && <p className="type-body-s text-muted">{T.noActions}</p>}
+        {/* One line on wide screens; on phones the sentence wraps and the time goes under it. */}
         {d.recent.map((a) => (
-          <div key={a.id} className="flex items-center gap-3">
-            <Icon name="clock" size={18} className="shrink-0 text-muted" />
-            <span className="type-body-m min-w-0 truncate text-ink">
-              {a.admin.name} {ACTION_LABELS[a.action].verb} “{a.targetLabel}”
-            </span>
-            <span className="type-meta shrink-0 text-muted">
-              {a.note ? `${a.note} · ` : ""}
-              {formatTimeAgo(a.createdAt, now)} ago
-            </span>
+          <div key={a.id} className="flex items-start gap-3 sm:items-center">
+            <Icon name="clock" size={18} className="mt-0.5 shrink-0 text-muted sm:mt-0" />
+            <div className="flex min-w-0 flex-1 flex-col gap-0.5 sm:flex-row sm:items-center sm:gap-3">
+              <span className="type-body-m min-w-0 break-words text-ink sm:truncate">
+                {a.admin.name} {ACTION_LABELS[a.action].verb} “{a.targetLabel}”
+              </span>
+              <span className="type-meta text-muted sm:shrink-0">
+                {a.note ? `${a.note} · ` : ""}
+                {formatTimeAgo(a.createdAt, now)} ago
+              </span>
+            </div>
           </div>
         ))}
       </section>

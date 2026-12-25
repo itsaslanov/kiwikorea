@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import { AdminActionButton } from "@/components/admin/AdminActionButton";
 import { AdminHeader } from "@/components/admin/AdminHeader";
 import { FilterSelect } from "@/components/admin/FilterSelect";
+import { DESKTOP_TABLE, EMPTY, MOBILE_LIST, MOBILE_ROW, SCROLL_ROW } from "@/components/admin/layout";
 import { Badge, type BadgeTone } from "@/components/ui/Badge";
 import { Condition } from "@/components/ui/Condition";
 import { Icon } from "@/components/ui/Icon";
@@ -17,7 +18,8 @@ import { cn } from "@/lib/cn";
 import { formatListingPrice, formatTimeAgo } from "@/lib/format";
 import { publicUrl, thumbKeyFor } from "@/lib/storage";
 
-// A3 · Listings: filters (Status / Category / Condition / Posted) + table. Newest 100 that match.
+// A3 · Listings: filters (Status / Category / Condition / Posted) + table (desktop) or row list (phones).
+// Newest 100 that match.
 const COLS = "grid grid-cols-[minmax(0,1fr)_140px_110px_110px_100px_100px_70px_70px_72px] items-center gap-4 px-5 py-3";
 const F = T.listingFilters;
 
@@ -45,17 +47,23 @@ async function Listings({ searchParams }: { searchParams: PageProps<"/admin/list
   };
   const now = new Date();
   const rows = await getAdminListings(filters, now);
+  const stateOf = (l: (typeof rows)[number]) => (l.deletedAt ? "deleted" : l.hiddenAt ? "hidden" : l.status);
+  const toneOf = (state: ReturnType<typeof stateOf>): BadgeTone =>
+    state === "active" ? "success" : state === "reserved" ? "info" : state === "hidden" ? "danger" : "neutral";
+  const hideButton = (l: (typeof rows)[number]) =>
+    l.deletedAt ? null : <AdminActionButton action={setListingHidden.bind(null, l.id, !l.hiddenAt, "")} label={l.hiddenAt ? T.unhide : T.hide} tone={l.hiddenAt ? "muted" : "danger"} />;
 
   return (
     <>
-      <div className="flex flex-wrap gap-2">
+      <div className={SCROLL_ROW}>
         <FilterSelect name="status" label={F.status.label} value={filters.status} defaultValue="all" options={Object.entries(F.status.options).map(([value, label]) => ({ value, label }))} />
         <FilterSelect name="category" label={F.category.label} value={filters.category} defaultValue="all" options={[{ value: "all", label: F.category.all }, ...CATEGORIES.map((c) => ({ value: c.slug, label: c.label }))]} />
         <FilterSelect name="condition" label={F.condition.label} value={filters.condition} defaultValue="all" options={[{ value: "all", label: F.condition.all }, ...Object.entries(CONDITIONS).map(([value, c]) => ({ value, label: c.label }))]} />
         <FilterSelect name="posted" label={F.posted.label} value={filters.posted} defaultValue="any" options={Object.entries(F.posted.options).map(([value, label]) => ({ value, label }))} />
       </div>
 
-      <div className="overflow-x-auto rounded-lg border border-line bg-card">
+      {/* Desktop: the full table. */}
+      <div className={DESKTOP_TABLE}>
         <div className="min-w-[1100px]">
           <div className={cn(COLS, "type-meta bg-surface text-muted")}>
             {Object.values(T.listingCols).map((c) => (
@@ -63,22 +71,14 @@ async function Listings({ searchParams }: { searchParams: PageProps<"/admin/list
             ))}
             <span />
           </div>
-          {rows.length === 0 && <p className="type-body-m p-10 text-center text-muted">{T.noListings}</p>}
+          {rows.length === 0 && <p className={EMPTY}>{T.noListings}</p>}
           {rows.map((l) => {
-            const state = l.deletedAt ? "deleted" : l.hiddenAt ? "hidden" : l.status;
-            const tone: BadgeTone = state === "active" ? "success" : state === "reserved" ? "info" : state === "hidden" ? "danger" : "neutral";
+            const state = stateOf(l);
             const reports = l._count.reports;
-            const photo = l.photos[0]?.key;
             return (
               <div key={l.id} className={cn(COLS, "relative border-t border-line hover:bg-surface")}>
                 <Link href={`/listings/${l.id}`} target="_blank" className="flex min-w-0 items-center gap-2.5 after:absolute after:inset-0">
-                  <span className="relative size-10 shrink-0 overflow-hidden rounded-sm bg-surface">
-                    {photo ? (
-                      <Image unoptimized src={publicUrl(thumbKeyFor(photo))} alt="" fill sizes="40px" className="object-cover" />
-                    ) : (
-                      <Icon name="tag" size={16} className="absolute inset-0 m-auto text-muted" />
-                    )}
-                  </span>
+                  <Thumb photoKey={l.photos[0]?.key} size={40} />
                   <span className="type-label-m truncate text-ink-strong">{l.title}</span>
                 </Link>
                 <Link href={`/admin/users/${l.seller.id}`} className="type-body-s relative z-10 truncate text-ink hover:underline">
@@ -88,24 +88,63 @@ async function Listings({ searchParams }: { searchParams: PageProps<"/admin/list
                 <Condition level={l.condition as ConditionLevel} />
                 <span className="type-label-m text-ink-strong">{formatListingPrice(l.price)}</span>
                 <span>
-                  <Badge tone={tone}>{T.listingRowStatus[state]}</Badge>
+                  <Badge tone={toneOf(state)}>{T.listingRowStatus[state]}</Badge>
                 </span>
                 <span className={cn("type-label-m", reports > 0 ? "text-danger" : "text-muted")}>{reports}</span>
                 <span className="type-body-s text-muted">{formatTimeAgo(l.createdAt, now)}</span>
-                {l.deletedAt ? (
-                  <span />
-                ) : (
-                  <AdminActionButton
-                    action={setListingHidden.bind(null, l.id, !l.hiddenAt, "")}
-                    label={l.hiddenAt ? T.unhide : T.hide}
-                    tone={l.hiddenAt ? "muted" : "danger"}
-                  />
-                )}
+                {hideButton(l) ?? <span />}
               </div>
             );
           })}
         </div>
       </div>
+
+      {/* Phones: one row per listing. Tap the row to open the listing; seller and Hide are their own targets. */}
+      <ul className={MOBILE_LIST}>
+        {rows.length === 0 && <li className={EMPTY}>{T.noListings}</li>}
+        {rows.map((l) => {
+          const state = stateOf(l);
+          const reports = l._count.reports;
+          return (
+            <li key={l.id} className={MOBILE_ROW}>
+              <Thumb photoKey={l.photos[0]?.key} size={56} />
+              <div className="flex min-w-0 flex-1 flex-col gap-1">
+                <div className="flex items-start gap-2">
+                  <Link href={`/listings/${l.id}`} target="_blank" className="type-label-m min-w-0 flex-1 truncate text-ink-strong after:absolute after:inset-0">
+                    {l.title}
+                  </Link>
+                  <span className="type-label-m shrink-0 text-ink-strong">{formatListingPrice(l.price)}</span>
+                </div>
+                <span className="type-meta truncate text-muted">
+                  <Link href={`/admin/users/${l.seller.id}`} className="relative z-10 text-ink hover:underline">
+                    {l.seller.name}
+                  </Link>
+                  {" · "}
+                  {CATEGORIES.find((c) => c.slug === l.category)?.label} · {formatTimeAgo(l.createdAt, now)} ago
+                </span>
+                <div className="flex items-center gap-2">
+                  <Badge tone={toneOf(state)}>{T.listingRowStatus[state]}</Badge>
+                  {reports > 0 && <span className="type-label-s text-danger">{T.reportsCount(reports)}</span>}
+                  <span className="flex-1" />
+                  {hideButton(l)}
+                </div>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
     </>
+  );
+}
+
+function Thumb({ photoKey, size }: { photoKey: string | undefined; size: 40 | 56 }) {
+  return (
+    <span className="relative shrink-0 overflow-hidden rounded-sm bg-surface" style={{ width: size, height: size }}>
+      {photoKey ? (
+        <Image unoptimized src={publicUrl(thumbKeyFor(photoKey))} alt="" fill sizes={`${size}px`} className="object-cover" />
+      ) : (
+        <Icon name="tag" size={16} className="absolute inset-0 m-auto text-muted" />
+      )}
+    </span>
   );
 }

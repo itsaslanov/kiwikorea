@@ -12,8 +12,8 @@ export function FilterSelect({ name, label, value, options, defaultValue }: { na
   const current = options.find((o) => o.value === value) ?? options[0];
 
   return (
-    <label className="relative flex items-center gap-1.5 rounded-md border border-line bg-card px-3 py-2 text-ink focus-within:border-ink-strong">
-      <span className="type-body-s">
+    <label className="relative flex shrink-0 items-center gap-1.5 rounded-md border border-line bg-card px-3 py-2.5 text-ink focus-within:border-ink-strong sm:py-2">
+      <span className="type-body-s whitespace-nowrap">
         {label}: {current.label}
       </span>
       <Icon name="chevron-down" size={16} />

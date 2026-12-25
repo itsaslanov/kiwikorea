@@ -27,6 +27,8 @@
   --color-inv-muted: #cfe5d9;
   --color-brand: #1e6b4f;
   --color-brand-soft: #e8f3ec;
+  /* Data marks (admin charts). Chosen per theme and validated as a chart hue on the card surface: 4.3:1 here. */
+  --color-chart: #1a8a5c;
   --color-star: #f5b400;
   --color-danger: #c8291d;
   /* cond-* are not used by Condition (one-colour meter); Badge + StatusBanner tones use them. */
@@ -208,6 +210,14 @@
   }
 }
 
+/* Touch screens: iOS Safari zooms the whole page when a form field under 16px gets focus. Fields in the small
+   text styles get 16px there (unlayered, so it wins over the type-* utilities); larger fields keep their size. */
+@media (pointer: coarse) {
+  :is(input, textarea, select):is(.type-body-m, .type-body-s, .type-label-m, .type-label-s, .type-meta) {
+    font-size: 16px;
+  }
+}
+
 /* ---------------------------------------------------------------------------
    Dark theme: overrides only the colours that change. Utilities read var(--color-*), so every
    token class (bg-card, text-muted, …) switches by itself; components need no dark: classes.
@@ -227,6 +237,7 @@
   --color-action: #1e7a57; /* white text 5.3:1 */
   --color-brand: #5cc29a; /* links, accents, decorative fills: 7.3:1 on card */
   --color-brand-soft: #14261e;
+  --color-chart: #3fae82; /* data marks: own dark step, 5.8:1 on card (brand-soft was 1.0:1: invisible) */
   --color-danger: #f2655a; /* text: 5.2:1 on card */
   --color-danger-soft: #2e1513;
   --color-danger-solid: #c2382d; /* white text 5.4:1 */

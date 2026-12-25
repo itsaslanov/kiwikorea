@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/Button";
 import { ADMIN_COPY as T } from "@/constants/admin";
+import { cn } from "@/lib/cn";
 import { decideReports } from "@/lib/admin/actions";
 import type { ModerationReason } from "@/constants/moderation";
 import { ReasonPicker } from "./ReasonPicker";
@@ -48,26 +49,33 @@ export function ReportDecision({ type, targetId, hidden, isSelf, backHref }: { t
 
       {error && <p className="type-body-s text-danger">{error}</p>}
 
-      <div className="flex flex-wrap items-center gap-2.5">
-        <Button variant="secondary" size="m" disabled={pending} onClick={() => act("dismiss")}>
+      {/* Phones: a 2-column grid of full-width buttons (easy thumb targets), the primary action full width, and Ban
+          on its own line, set apart from the rest. sm+: one row, Ban pushed right next to the primary action. */}
+      <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center sm:gap-2.5">
+        <Button variant="secondary" size="m" disabled={pending} onClick={() => act("dismiss")} className="max-sm:w-full">
           {T.dismiss}
         </Button>
         {!isSelf && (
           <>
-            <Button variant="secondary" size="m" disabled={pending} onClick={() => act("warn")}>
+            <Button variant="secondary" size="m" disabled={pending} onClick={() => act("warn")} className="max-sm:w-full">
               {type === "listing" ? T.warnSeller : T.warn}
             </Button>
-            <Button variant="secondary" size="m" disabled={pending} onClick={() => act("suspend")}>
+            <Button variant="secondary" size="m" disabled={pending} onClick={() => act("suspend")} className={cn("max-sm:w-full", type !== "listing" && "max-sm:col-span-2")}>
               {T.suspend}
             </Button>
-            <span className="flex-1" />
-            <button type="button" disabled={pending} onClick={() => act("ban")} className="type-label-m px-2 text-danger hover:underline disabled:opacity-50">
+            <span className="hidden flex-1 sm:block" />
+            <button
+              type="button"
+              disabled={pending}
+              onClick={() => act("ban")}
+              className="type-label-m col-span-2 py-2 text-danger hover:underline disabled:opacity-50 max-sm:order-last sm:px-2 sm:py-0"
+            >
               {T.ban}
             </button>
           </>
         )}
         {type === "listing" && (
-          <Button size="m" disabled={pending} onClick={() => act("hide")}>
+          <Button size="m" disabled={pending} onClick={() => act("hide")} className="max-sm:w-full">
             {hidden ? T.keepHidden : T.hideListing}
           </Button>
         )}
