@@ -1,13 +1,11 @@
 // Fixed UI texts (English only for v1).
 
 export const HOME_COPY = {
-  mobileHeadline: "What are you looking for today?",
   mobileSearchPlaceholder: "Bikes, desks, phones…",
   desktopSearchPlaceholder: "Search bikes, desks, phones…",
   eyebrow: "Second-hand across Korea",
+  /** Screen-reader-only page heading (the home page shows no visible title). */
   headline: "Good things, second time around",
-  // Figma text is cut off after "in yo…"; ending assumed. Confirm the full sentence.
-  intro: "Buy and sell with people all over Korea, in your own language.",
   allLocations: "All of Korea",
   allCategoriesChip: "All",
   allCategoriesSidebar: "All items",
