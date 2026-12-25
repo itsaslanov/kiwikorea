@@ -1,6 +1,7 @@
 import { CHAT_CONFIG, CHAT_COPY } from "@/constants/chat";
 import { formatListingPrice } from "@/lib/format";
 import { prisma } from "@/lib/prisma";
+import { publishToRoom, publishToUser } from "@/lib/realtime/server";
 import { isBlockedBetween } from "@/lib/safety/blocks";
 import { avatarUrl, publicUrl, thumbKeyFor } from "@/lib/storage";
 import type { ChatListItem, ChatMessage, RoomPoll } from "./types";
@@ -108,13 +109,20 @@ export async function pollRoom(room: RoomForUser, userId: string, afterSeq: numb
         ).reverse();
 
   // Mark as read up to the newest message we just returned (only moves forward).
-  const newest = rows.at(-1)?.seq;
+  const last = rows.at(-1);
+  const newest = last?.seq;
   const myRead = isBuyer ? room.buyerLastReadSeq : room.sellerLastReadSeq;
   if (newest !== undefined && newest > myRead) {
     await prisma.chatRoom.update({
       where: { id: room.id },
       data: isBuyer ? { buyerLastReadSeq: newest } : { sellerLastReadSeq: newest },
     });
+    // Live: I just read something THEY sent → their "Read" receipt + the unread count in my other tabs.
+    // (Reading only my own new message changes nothing for them: they already got its "message" signal.)
+    if (last && last.senderId !== userId) {
+      publishToRoom(room.id, { type: "update" });
+      publishToUser(userId, { type: "chat", roomId: room.id });
+    }
   }
 
   const reviewed = await prisma.review.findUnique({

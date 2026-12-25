@@ -6,6 +6,8 @@ import { isModerationReason } from "@/constants/moderation";
 import type { AdminActionType, Prisma } from "@/generated/prisma/client";
 import { notifyWarning } from "@/lib/notifications/notify";
 import { prisma } from "@/lib/prisma";
+import type { AccountStatus } from "@/lib/realtime/protocol";
+import { publishToUser } from "@/lib/realtime/server";
 import { getSession } from "@/lib/session";
 import { isAdminVerified } from "./step-up";
 
@@ -53,10 +55,12 @@ export async function moderateUser(userId: string, move: UserMove, note: string,
   const action = move === "lift" && user.status === "warned" ? "clear_warning" : USER_ACTION[move];
   const reason = move === "lift" ? null : cleanReason(reasonInput);
 
+  const change = userChange(move, reason);
   await prisma.$transaction([
-    prisma.user.update({ where: { id: userId }, data: userChange(move, reason) }),
+    prisma.user.update({ where: { id: userId }, data: change }),
     log(admin, action, "user", userId, user.name, cleanNote(note), reason),
   ]);
+  publishToUser(userId, { type: "moderation", status: change.status }); // their screen updates without a reload
   if (move === "warn") await notifyWarning(userId); // "You received a warning" (M33)
   refresh();
   return { ok: true };
@@ -107,6 +111,7 @@ export async function decideReports(input: { type: "listing" | "user"; targetId:
     prisma.report.updateMany({ where: reportsWhere, data: { status: decision === "dismiss" ? "dismissed" : "resolved", resolvedAt: now } }),
   ];
   const label = type === "listing" ? listing!.title : user.name;
+  let newStatus: AccountStatus | null = null; // set when the decision changes the person's account status
 
   if (decision === "dismiss") {
     if (listing?.hiddenReason === "auto") ops.push(prisma.listing.update({ where: { id: listing.id }, data: { hiddenAt: null, hiddenReason: null } }));
@@ -118,11 +123,14 @@ export async function decideReports(input: { type: "listing" | "user"; targetId:
   } else {
     const move: UserMove = decision;
     const reason = cleanReason(input.reason);
-    ops.push(prisma.user.update({ where: { id: user.id }, data: userChange(move, reason) }));
+    const change = userChange(move, reason);
+    newStatus = change.status;
+    ops.push(prisma.user.update({ where: { id: user.id }, data: change }));
     ops.push(log(admin, USER_ACTION[move], "user", user.id, user.name, note, reason));
   }
 
   await prisma.$transaction(ops);
+  if (newStatus) publishToUser(user.id, { type: "moderation", status: newStatus });
   if (decision === "warn") await notifyWarning(user.id);
   refresh();
   return { ok: true };
