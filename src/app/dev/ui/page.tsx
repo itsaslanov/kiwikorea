@@ -82,10 +82,11 @@ export default function UiShowcasePage() {
 
       <Section title="ListingCard">
         <div className="grid w-full grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-6">
-          <ListingCard href="#" title="Wooden desk chair, solid and comfy" price={45000} likes={12} condition="good" meta="Mapo-gu · 2h" />
-          <ListingCard href="#" title="Wooden desk chair, solid and comfy" price={45000} likes={12} condition="good" meta="Mapo-gu · 2h" status="reserved" />
-          <ListingCard href="#" title="MacBook Air M2, 8GB, barely used" price={980000} likes={31} condition="new" meta="Gangnam-gu · 5h" />
-          <ListingCard href="#" title="Rice cooker, works but lid is loose" price={15000} likes={2} condition="for_parts" meta="Itaewon · 1d" />
+          {/* States: stats on the meta line appear only above zero; big counts go compact (1.2K). */}
+          <ListingCard href="#" title="Wooden desk chair, solid and comfy" price={45000} likes={12} chats={3} views={48} condition="good" meta="Mapo-gu · 2h" />
+          <ListingCard href="#" title="Wooden desk chair, solid and comfy" price={45000} likes={12} chats={5} views={210} condition="good" meta="Mapo-gu · 2h" status="reserved" />
+          <ListingCard href="#" title="MacBook Air M2, 8GB, barely used" price={980000} likes={31} chats={14} views={1234} condition="new" meta="Seodaemun-gu · 5h" />
+          <ListingCard href="#" title="Rice cooker, works but lid is loose" price={15000} likes={0} condition="for_parts" meta="Itaewon · 1d" />
         </div>
       </Section>
 

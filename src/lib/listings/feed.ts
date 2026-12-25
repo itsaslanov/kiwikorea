@@ -24,8 +24,10 @@ export const cardSelect = {
   city: true,
   district: true,
   createdAt: true,
+  viewCount: true,
   photos: { select: { key: true }, where: { position: 0 }, take: 1 },
-  _count: { select: { favorites: true } },
+  // Saves, and chats that actually started (a room with a message), counted in the same query as the cards.
+  _count: { select: { favorites: true, chats: { where: { lastMessageAt: { not: null } } } } },
 } satisfies Prisma.ListingSelect;
 
 type CardRow = Prisma.ListingGetPayload<{ select: typeof cardSelect }>;
@@ -39,6 +41,8 @@ export function toCard(row: CardRow, now: Date, savedIds?: Set<string>, viewerId
     status: row.status === "active" ? "available" : row.status,
     meta: `${shortAreaLabel(row.city, row.district)} · ${formatTimeAgo(row.createdAt, now)}`,
     likes: row._count.favorites,
+    chats: row._count.chats,
+    views: row.viewCount,
     saved: savedIds?.has(row.id) ?? false,
     own: !!viewerId && row.sellerId === viewerId,
     photoUrl: row.photos[0] ? publicUrl(thumbKeyFor(row.photos[0].key)) : null, // cards use the ~400px thumbnail

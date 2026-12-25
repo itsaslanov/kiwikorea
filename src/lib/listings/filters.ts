@@ -85,6 +85,9 @@ export type FeedCard = {
   meta: string;
   /** Save count (the heart). */
   likes: number;
+  /** Chats that started about it, and views (one per person per day). Shown on the card when above zero. */
+  chats: number;
+  views: number;
   /** Has the current viewer saved it? false when logged out. */
   saved: boolean;
   /** The viewer's own listing (no heart button). */
