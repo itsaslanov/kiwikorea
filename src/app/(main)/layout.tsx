@@ -2,7 +2,6 @@ import { Suspense } from "react";
 import { CookieNotice } from "@/components/layout/CookieNotice";
 import { SiteFooter } from "@/components/layout/SiteFooter";
 import { TabBar, TabBarView } from "@/components/layout/TabBar";
-import { TestModeBanner } from "@/components/layout/TestModeBanner";
 import { TopNav } from "@/components/layout/TopNav";
 import { LiveAccountStatus } from "@/components/realtime/LiveAccountStatus";
 
@@ -11,7 +10,6 @@ import { LiveAccountStatus } from "@/components/realtime/LiveAccountStatus";
 export default function MainLayout({ children }: { children: React.ReactNode }) {
   return (
     <>
-      <TestModeBanner />
       <TopNav />
       <main className="flex-1 pb-[104px] lg:pb-0">{children}</main>
       <SiteFooter />

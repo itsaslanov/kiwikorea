@@ -3,8 +3,6 @@ export const siteConfig = {
   name: "Kiwi",
   description: "Buy and sell secondhand items with foreigners living in Korea.",
   copyrightYear: 2026,
-  /** true shows the "Test mode" strip on top of every page and a "test" pill next to the logo. Set false at launch. */
-  testMode: true,
   /** Used by /terms, /privacy, /rules. Texts reviewed against Korean law (PIPA, E-Commerce Act, Terms Act) on 2 Dec 2026. */
   legal: {
     /** The operator ("we") and privacy officer. An individual for now; a business name later. */

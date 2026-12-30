@@ -75,13 +75,6 @@ export const SEARCH_COPY = {
 /** Screen-reader text for loading placeholders (skeletons). */
 export const LOADING_COPY = { label: "Loading…" } as const;
 
-/** "Test mode" strip (siteConfig.testMode). `{name}` = siteConfig.name. */
-export const TEST_MODE_COPY = {
-  label: "Test mode",
-  short: "Things may change or reset.",
-  long: "We're still testing {name}. Listings, chats and accounts may change or be reset at any time.",
-} as const;
-
 /** Cookie notice (first visit). Only essential cookies are used, so it informs, it doesn't ask (see privacy.ts §11). */
 export const COOKIE_NOTICE_COPY = {
   title: "We use cookies",

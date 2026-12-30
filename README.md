@@ -154,7 +154,7 @@ src/
   lib/                 Server logic by area: queries and server actions
     realtime/          Ably: channel and event rules, server publishing, tokens, the browser connection
   constants/           Fixed texts, categories, limits, legal texts
-  config/site.ts       Brand name, test mode, legal details
+  config/site.ts       Brand name, legal details
   proxy.ts             Login redirects
 prisma/                Schema, migrations, seed
 ```
