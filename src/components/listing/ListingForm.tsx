@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState, useState } from "react";
+import { useActionState, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Chip } from "@/components/ui/Chip";
 import { Icon } from "@/components/ui/Icon";
@@ -12,9 +12,12 @@ import { Switch } from "@/components/ui/Switch";
 import { CITIES, areaLabel, getCity } from "@/constants/areas";
 import { CATEGORIES } from "@/constants/categories";
 import { CONDITIONS, type ConditionLevel } from "@/constants/condition";
+import { LISTING_AI_COPY as AI } from "@/constants/listing-ai";
 import { LISTING_COPY as T, LISTING_LIMITS } from "@/constants/listings";
 import { cn } from "@/lib/cn";
 import { createListing, updateListing } from "@/lib/listings/actions";
+import { suggestListingFromPhotos, type SuggestListingResult } from "@/lib/listings/ai-actions";
+import type { ListingSuggestion } from "@/lib/listings/ai-suggestion";
 import type { ListingField, ListingFormState } from "@/lib/listings/listing-input";
 
 // Sell form, Figma M4 (mobile) + D4 (desktop). Also the edit form (M28 / D25) when given a listingId.
@@ -64,9 +67,11 @@ type ListingFormProps = {
   initialPhotos?: PhotoItem[];
   /** Which Naver features are set up (keys present): map + current location, and place search. */
   maps?: { map: boolean; search: boolean };
+  /** AI auto-fill is on (GEMINI_API_KEY set). New listings only; never runs on the edit form. */
+  aiEnabled?: boolean;
 };
 
-export function ListingForm({ listingId, initial, initialPhotos = [], maps = { map: false, search: false } }: ListingFormProps) {
+export function ListingForm({ listingId, initial, initialPhotos = [], maps = { map: false, search: false }, aiEnabled = false }: ListingFormProps) {
   const isEdit = !!listingId;
   const [state, action, pending] = useActionState<ListingFormState, FormData>(
     isEdit ? updateListing.bind(null, listingId) : createListing,
@@ -75,11 +80,14 @@ export function ListingForm({ listingId, initial, initialPhotos = [], maps = { m
   const v = state.values ?? initial ?? {};
   const err = (f: ListingField) => state.errors?.[f];
 
-  // Controlled bits (they change other parts of the form). Seeded from the last submit after an error.
+  // Controlled bits (they change other parts of the form, or the AI assistant fills them). Seeded from the last submit after an error.
   const [free, setFree] = useState(v.free === "on");
   const [negotiable, setNegotiable] = useState(v.negotiable === "on");
   const [price, setPrice] = useState(v.price ?? "");
   const [condition, setCondition] = useState<ConditionLevel | "">((v.condition as ConditionLevel) ?? "");
+  const [title, setTitle] = useState(v.title ?? "");
+  const [category, setCategory] = useState(v.category ?? "");
+  const [description, setDescription] = useState(v.description ?? "");
   const [city, setCity] = useState(v.city ?? "");
   const [district, setDistrict] = useState(v.district ?? "");
   const districts = getCity(city)?.districts ?? [];
@@ -92,6 +100,74 @@ export function ListingForm({ listingId, initial, initialPhotos = [], maps = { m
   // Photos live here (outside the keyed <form>) so uploads survive a failed submit.
   const [photos, setPhotos] = useState<PhotoItem[]>(initialPhotos);
   const uploading = photos.some((p) => p.status === "uploading");
+  const doneKeys = useMemo(() => photos.flatMap((p) => (p.status === "done" && p.key ? [p.key] : [])), [photos]);
+
+  // AI listing assistant (new listings only): once the first upload batch finishes, the fields fill in by themselves.
+  // An explicit "Fill again" click replaces all five fields; the automatic run never overwrites something the seller typed.
+  const [ai, setAi] = useState<{ status: "idle" | "loading" | "done" | "error"; error?: string }>({ status: "idle" });
+  const aiRequest = useRef(0);
+  const aiAutoRan = useRef(false);
+  const priceRef = useRef(price);
+  useEffect(() => {
+    priceRef.current = price;
+  }, [price]);
+  useEffect(() => {
+    return () => {
+      aiRequest.current += 1;
+    };
+  }, []);
+
+  const applySuggestion = useCallback((s: ListingSuggestion, mode: "empty" | "replace") => {
+    if (mode === "replace") {
+      setTitle(s.title);
+      if (s.category) setCategory(s.category);
+      setDescription(s.description);
+      if (s.condition) setCondition(s.condition);
+      if (s.price === 0) {
+        setFree(true);
+        setPrice("");
+      } else {
+        setFree(false);
+        setPrice(formatDigits(String(s.price)));
+      }
+      return;
+    }
+    // Automatic fill: keep what the seller already typed, fill only fields that are still empty.
+    setTitle((prev) => (prev.trim() ? prev : s.title));
+    if (s.category) setCategory((prev) => prev || s.category || "");
+    setDescription((prev) => (prev.trim() ? prev : s.description));
+    if (s.condition) setCondition((prev) => prev || s.condition || "");
+    setPrice((prev) => (prev.trim() ? prev : s.price > 0 ? formatDigits(String(s.price)) : ""));
+    if (s.price === 0 && !priceRef.current.trim()) setFree(true);
+  }, []);
+
+  const runAiFill = useCallback(
+    async (keys: string[], mode: "empty" | "replace") => {
+      if (!aiEnabled || keys.length === 0) return;
+      const req = ++aiRequest.current;
+      setAi({ status: "loading" });
+      let res: SuggestListingResult;
+      try {
+        res = await suggestListingFromPhotos(keys);
+      } catch {
+        res = { ok: false, error: AI.failed };
+      }
+      if (req !== aiRequest.current) return;
+      if (!res.ok) {
+        setAi({ status: "error", error: res.error });
+        return;
+      }
+      applySuggestion(res.suggestion, mode);
+      setAi({ status: "done" });
+    },
+    [aiEnabled, applySuggestion],
+  );
+
+  useEffect(() => {
+    if (!aiEnabled || isEdit || aiAutoRan.current || uploading || doneKeys.length === 0) return;
+    aiAutoRan.current = true;
+    void runAiFill(doneKeys, "empty");
+  }, [aiEnabled, isEdit, uploading, doneKeys, runAiFill]);
 
   const postButton = (
     <Button type="submit" fullWidth disabled={pending || uploading}>
@@ -108,13 +184,47 @@ export function ListingForm({ listingId, initial, initialPhotos = [], maps = { m
 
         <Field label={T.photos} aside={<span className="type-body-s text-muted">{T.photosHint}</span>}>
           <PhotoPicker items={photos} setItems={setPhotos} error={err("photos")} />
+          {aiEnabled && !isEdit && (
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2" aria-live="polite">
+              {ai.status === "loading" ? (
+                <span role="status" className="type-body-s flex items-center gap-2 text-ink">
+                  <span aria-hidden className="size-4 animate-spin rounded-full border-2 border-line border-t-ink motion-reduce:animate-none" />
+                  {AI.analyzing}
+                </span>
+              ) : ai.status === "error" ? (
+                <span role="alert" className="type-body-s text-danger">{ai.error || AI.failed}</span>
+              ) : ai.status === "done" ? (
+                <span role="status" className="type-body-s flex items-center gap-1.5 text-ink">
+                  <Icon name="sparkles" size={16} className="text-brand" />
+                  {AI.filled}
+                </span>
+              ) : (
+                <span className="type-body-s flex items-center gap-1.5 text-muted">
+                  <Icon name="sparkles" size={16} className="text-brand" />
+                  {AI.idle}
+                </span>
+              )}
+              {ai.status !== "loading" && doneKeys.length > 0 && (
+                <Button
+                  variant="secondary"
+                  size="m"
+                  onClick={() => void runAiFill(doneKeys, "replace")}
+                  disabled={uploading}
+                >
+                  <Icon name="sparkles" size={16} />
+                  {ai.status === "error" ? AI.retry : ai.status === "done" ? AI.refill : AI.fill}
+                </Button>
+              )}
+            </div>
+          )}
         </Field>
 
         <Field label={T.title} htmlFor="title" error={err("title")}>
           <input
             id="title"
             name="title"
-            defaultValue={v.title}
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
             maxLength={LISTING_LIMITS.titleMax}
             placeholder={T.titlePlaceholder}
             className={cn(fieldClass, err("title") ? "border-danger" : "border-line")}
@@ -128,7 +238,8 @@ export function ListingForm({ listingId, initial, initialPhotos = [], maps = { m
                 <select
                   id="category"
                   name="category"
-                  defaultValue={v.category ?? ""}
+                  value={category}
+                  onChange={(e) => setCategory(e.target.value)}
                   className={cn(fieldClass, "appearance-none pr-10", err("category") ? "border-danger" : "border-line")}
                 >
                   <option value="" disabled>
@@ -186,7 +297,8 @@ export function ListingForm({ listingId, initial, initialPhotos = [], maps = { m
           <textarea
             id="description"
             name="description"
-            defaultValue={v.description}
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
             maxLength={LISTING_LIMITS.descriptionMax}
             placeholder={T.descriptionPlaceholder}
             className={cn(fieldClass, "h-[120px] resize-y py-3.5 lg:h-[140px]", err("description") ? "border-danger" : "border-line")}

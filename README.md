@@ -21,6 +21,7 @@ Kiwi is a Karrot-style secondhand marketplace for foreigners in Korea, in Englis
 
 **Buying and selling**
 - Listings with up to 5 photos, compressed to WebP in the browser before upload
+- Optional AI listing assistant: photos on the sell form are analyzed and the title, category, price, condition and description fill in automatically (Google Gemini; off without a key)
 - Four condition levels (New, Good, Fair, For parts), each with a fixed description
 - Home feed and search with category, area, price and condition filters, sorted by newest or price
 - Cursor-paged feed: 20 items per page, the first 3 pages load while scrolling, then a "Load more items" button
@@ -61,6 +62,7 @@ Kiwi is a Karrot-style secondhand marketplace for foreigners in Korea, in Englis
 | Email | Resend |
 | Photos | Supabase Storage through the S3 API, presigned uploads |
 | Maps | Naver Maps (map, static map, reverse geocoding) and NAVER API HUB local search |
+| AI (optional) | Google Gemini API (vision + JSON output) for the sell form's auto-fill, server-only plain fetch |
 | Realtime | Ably WebSockets (`@ably/pubsub-device` in the browser, `@ably/pubsub-server` on the server), polling as the fallback |
 | Hosting | Vercel (functions in Tokyo), Vercel Cron |
 
@@ -82,7 +84,7 @@ Live updates go over a WebSocket to Ably. After a write commits, the server publ
 
 ## Getting started
 
-**Requirements:** Node.js 20+, a [Supabase](https://supabase.com/) project, and a [Resend](https://resend.com/) API key. Kakao, Google and Naver keys are optional: each feature turns on only when its keys are set.
+**Requirements:** Node.js 20+, a [Supabase](https://supabase.com/) project, and a [Resend](https://resend.com/) API key. Kakao, Google, Naver, Ably and Gemini keys are optional: each feature turns on only when its keys are set.
 
 ```bash
 git clone https://github.com/itsaslanov/kiwi.git
@@ -114,6 +116,7 @@ See [`.env.example`](.env.example) for the full list. The important ones:
 | `NEXT_PUBLIC_NAVER_MAP_CLIENT_ID`, `NAVER_MAP_CLIENT_SECRET` | optional | Maps and reverse geocoding |
 | `NAVER_SEARCH_CLIENT_ID`, `NAVER_SEARCH_CLIENT_SECRET` | optional | Meet-up place search |
 | `ABLY_API_KEY` | optional | Live updates over WebSockets. The full `appId.keyId:secret` key from your Ably app, server only |
+| `GEMINI_API_KEY` | optional | AI listing assistant on the sell form (Google Gemini). Server only; `GEMINI_MODEL` overrides the model |
 | `CRON_SECRET` | yes (production) | Protects the nightly purge route |
 | `DEV_LOGIN_CODES` | optional | Local only: prints sign-in codes in the terminal instead of emailing them |
 

@@ -10,7 +10,7 @@ export const siteConfig = {
     /** Public contact for privacy requests, appeals and support. Empty = not set yet (pages say so). */
     contactEmail: "its.aslanov@gmail.com",
     minimumAge: 14,
-    lastUpdated: "2 December 2026",
+    lastUpdated: "1 January 2027",
     /** true shows a "draft" notice on the legal pages (use while texts are being rewritten). */
     draft: false,
   },
