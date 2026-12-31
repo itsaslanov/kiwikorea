@@ -30,7 +30,7 @@ Generate these five fields:
 1. TITLE
 Create a short, clear, searchable product title (at most 60 characters).
 Include the brand and model if identifiable.
-Use natural language suitable for a Korean marketplace.
+Use natural language suitable for an English-language secondhand marketplace in South Korea.
 
 2. CATEGORY
 Choose the most appropriate product category based on the images.
@@ -63,10 +63,10 @@ GENERAL RULES:
 - Never invent a brand or model.
 - Avoid generic marketing language.
 - Keep titles concise and descriptions natural.
-- All listing text must be in natural Korean.
+- All listing text must be in natural English (do not write the listing in Korean, even if the photos show Korean text or packaging).
 - Return valid JSON only, with exactly these keys: title, category, price, condition, description.`;
 
-/** Sell-form auto-fill UI + server error messages (the app's UI is English; listing text itself is Korean). */
+/** Sell-form auto-fill UI + server error messages (English, like the rest of the app). */
 export const LISTING_AI_COPY = {
   idle: "Add photos and we'll fill in the details for you.",
   analyzing: "Filling in details from your photos…",

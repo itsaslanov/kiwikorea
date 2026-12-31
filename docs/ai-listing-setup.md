@@ -21,7 +21,7 @@ exactly as before and no AI UI is shown.
 
 ## How it works
 
-- The prompt lives in `src/constants/listing-ai.ts` (`LISTING_AI_PROMPT`). It asks for Korean listing text
+- The prompt lives in `src/constants/listing-ai.ts` (`LISTING_AI_PROMPT`). It asks for English listing text
   and JSON with the five fields; the app's fixed category slugs and condition levels are added to it.
 - `src/lib/listings/ai-actions.ts` (`suggestListingFromPhotos`) is the Server Action the form calls:
   - Logged-in seller who is allowed to post (Kakao linked when Kakao keys are set), not suspended
@@ -36,7 +36,7 @@ exactly as before and no AI UI is shown.
 
 ## Notes
 
-- Listing text is generated in Korean as the prompt asks, while the app UI stays English.
+- Listing text is generated in English, matching the app UI (even when the photos show Korean text or packaging).
 - Photos are sent to Google's Gemini API for the request. `src/constants/legal/privacy.ts` lists Google
   as a service provider; update the policy notice per the repo rules before enabling it in production.
 - No extra npm package is needed (plain `fetch`).
