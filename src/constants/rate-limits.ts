@@ -15,6 +15,8 @@ export const RATE_LIMITS = {
   listingEdit: { max: 30, windowSeconds: 60 * 60 },
   /** Upload requests (listing photos, up to 5 per request, and avatars). */
   photoUpload: { max: 10, windowSeconds: 60 * 60 },
+  /** AI auto-fill of the sell form from photos. Gemini's free tier allows 500 requests per day in total, so keep each user to 10/day. */
+  listingAi: { max: 10, windowSeconds: 24 * 60 * 60 },
   /** Reviews. */
   review: { max: 10, windowSeconds: 24 * 60 * 60 },
   /** Reports of listings, users and messages. */
@@ -33,6 +35,7 @@ const ACTIONS: Record<RateLimitName, string> = {
   listingCreate: "You've posted the most listings allowed for today.",
   listingEdit: "You've saved a lot of listing changes in a short time.",
   photoUpload: "You've uploaded a lot of photos in a short time.",
+  listingAi: "You've used AI auto-fill a lot in a short time.",
   review: "You've left the most reviews allowed for today.",
   report: "You've sent a lot of reports in a short time.",
   realtimeToken: "Live updates are paused for a moment.",
