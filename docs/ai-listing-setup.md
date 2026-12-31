@@ -34,6 +34,13 @@ exactly as before and no AI UI is shown.
 - The form (`ListingForm.tsx`) runs it automatically once the first upload batch finishes; fields the
   seller already typed are kept. A "Fill again" button re-runs it and replaces the five fields.
 
+## Model choice
+
+`gemini-3.5-flash-lite` is the default because of the free-tier limits: on the current Gemini free plan it
+gets 15 RPM / 250K TPM / 500 requests per day, while the full Flash models (3.6, 3.8, 3.x Flash, Helium,
+4 Hydrogen) are capped at 5 RPM / 20 requests per day — too few for auto-fill. `gemini-3.1-flash-lite` has
+the same quota and works as a drop-in alternate via `GEMINI_MODEL`; the newer 3.5 Flash Lite is preferred.
+
 ## Notes
 
 - Listing text is generated in English, matching the app UI (even when the photos show Korean text or packaging).
