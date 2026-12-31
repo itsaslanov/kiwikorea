@@ -14,7 +14,7 @@ exactly as before and no AI UI is shown.
 
    ```bash
    GEMINI_API_KEY="your-key"
-   GEMINI_MODEL=""   # optional; defaults to gemini-2.5-flash
+   GEMINI_MODEL=""   # optional; defaults to gemini-3.5-flash-lite
    ```
 
 3. Restart `npm run dev`.

@@ -62,7 +62,9 @@ export async function generateListingSuggestion(images: ListingAiImage[]): Promi
       cache: "no-store",
     });
     if (!res.ok) {
-      console.error(`[listing-ai] gemini → ${res.status}`);
+      const detail = (await res.json().catch(() => null)) as { error?: { status?: string; message?: string } } | null;
+      const message = detail?.error?.message?.slice(0, 200) ?? "";
+      console.error(`[listing-ai] gemini → ${res.status} ${detail?.error?.status ?? ""} ${message}`.trim());
       return null;
     }
     const data = (await res.json()) as GeminiResponse;

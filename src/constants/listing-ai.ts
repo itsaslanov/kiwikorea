@@ -5,7 +5,7 @@ import { CONDITIONS } from "./condition";
 
 export const LISTING_AI = {
   /** Gemini model (vision + JSON output). Override with GEMINI_MODEL. */
-  defaultModel: "gemini-2.5-flash",
+  defaultModel: "gemini-3.5-flash-lite",
   timeoutMs: 45_000,
   temperature: 0.2,
   maxOutputTokens: 4096,
