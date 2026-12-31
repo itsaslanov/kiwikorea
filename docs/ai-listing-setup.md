@@ -26,7 +26,7 @@ exactly as before and no AI UI is shown.
 - `src/lib/listings/ai-actions.ts` (`suggestListingFromPhotos`) is the Server Action the form calls:
   - Logged-in seller who is allowed to post (Kakao linked when Kakao keys are set), not suspended
   - Only the seller's own uploaded photo keys (`listings/<userId>/…`), up to 5
-  - Rate limit `listingAi` (20 per hour, `src/constants/rate-limits.ts`)
+  - Rate limit `listingAi` (10 per day per user, `src/constants/rate-limits.ts`)
   - Reads the small thumbnails from storage (`getObject`) and sends them inline to Gemini
 - `src/lib/listings/ai.ts` calls the Gemini REST API with `responseMimeType: "application/json"` and a
   response schema, then validates the result in `ai-suggestion.ts` (field lengths, price clamp, category
