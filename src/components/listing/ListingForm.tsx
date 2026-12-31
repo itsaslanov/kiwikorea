@@ -5,7 +5,6 @@ import { useActionState, useCallback, useEffect, useMemo, useRef, useState } fro
 import { Button } from "@/components/ui/Button";
 import { Chip } from "@/components/ui/Chip";
 import { Icon } from "@/components/ui/Icon";
-import { Skeleton } from "@/components/ui/Skeleton";
 import { StatusBanner } from "@/components/ui/StatusBanner";
 import { MeetSpotPicker } from "./MeetSpotPicker";
 import { PhotoPicker, type PhotoItem } from "./PhotoPicker";
@@ -41,12 +40,12 @@ function Field({ label, htmlFor, error, aside, children }: { label: string; html
   );
 }
 
-// Skeleton bar inside an input while the AI assistant is filling that field.
-function FieldLoading({ className }: { className?: string }) {
+// Slim indeterminate progress bar along the bottom inside an input while the AI assistant fills it.
+function InputProgress() {
   return (
-    <div aria-hidden="true" className="pointer-events-none absolute inset-0 flex items-center px-4">
-      <Skeleton className={cn("h-3.5", className)} />
-    </div>
+    <span aria-hidden="true" className="pointer-events-none absolute inset-x-px bottom-px h-0.5 overflow-hidden rounded-b-sm bg-brand-soft">
+      <span className="block h-full w-2/5 rounded-pill bg-brand motion-safe:animate-indeterminate" />
+    </span>
   );
 }
 
@@ -123,7 +122,7 @@ export function ListingForm({ listingId, initial, initialPhotos = [], maps = { m
   const [ai, setAi] = useState<AiFillState>({ status: "idle" });
   const aiRequest = useRef(0);
   const aiAutoRan = useRef(false);
-  // Show loading placeholders inside the five AI fields: empty fields during the automatic run, all five on "Fill again".
+  // Show the loading bar inside the five AI fields: empty fields during the automatic run, all five on "Fill again".
   const aiLoading = ai.status === "loading";
   const aiReplace = ai.status === "loading" && ai.mode === "replace";
   const titleLoading = aiLoading && (aiReplace || !title.trim());
@@ -251,11 +250,11 @@ export function ListingForm({ listingId, initial, initialPhotos = [], maps = { m
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               maxLength={LISTING_LIMITS.titleMax}
-              placeholder={titleLoading ? "" : T.titlePlaceholder}
+              placeholder={T.titlePlaceholder}
               aria-busy={titleLoading || undefined}
-              className={cn(fieldClass, err("title") ? "border-danger" : "border-line", titleLoading && "text-transparent caret-transparent")}
+              className={cn(fieldClass, "block", err("title") ? "border-danger" : "border-line")}
             />
-            {titleLoading && <FieldLoading className="w-3/5 max-w-[240px]" />}
+            {titleLoading && <InputProgress />}
           </div>
         </Field>
 
@@ -269,12 +268,7 @@ export function ListingForm({ listingId, initial, initialPhotos = [], maps = { m
                   value={category}
                   onChange={(e) => setCategory(e.target.value)}
                   aria-busy={categoryLoading || undefined}
-                  className={cn(
-                    fieldClass,
-                    "appearance-none pr-10",
-                    err("category") ? "border-danger" : "border-line",
-                    categoryLoading && "text-transparent",
-                  )}
+                  className={cn(fieldClass, "block appearance-none pr-10", err("category") ? "border-danger" : "border-line")}
                 >
                   <option value="" disabled>
                     {T.categoryPlaceholder}
@@ -285,38 +279,29 @@ export function ListingForm({ listingId, initial, initialPhotos = [], maps = { m
                     </option>
                   ))}
                 </select>
-                {categoryLoading && <FieldLoading className="w-2/5 max-w-[140px]" />}
                 <Icon name="chevron-down" size={20} className="pointer-events-none absolute top-1/2 right-4 -translate-y-1/2 text-ink" />
+                {categoryLoading && <InputProgress />}
               </div>
             </Field>
           </div>
 
           <div className="flex-1">
             <Field label={T.price} htmlFor="price" error={err("price")}>
-              <div className={cn(fieldClass, "flex items-center gap-2 focus-within:border-ink-strong", err("price") ? "border-danger" : "border-line", free && "opacity-50")}>
+              <div className={cn(fieldClass, "relative flex items-center gap-2 focus-within:border-ink-strong", err("price") ? "border-danger" : "border-line", free && "opacity-50")}>
                 <span className="type-label-m text-muted">₩</span>
-                <div className="relative h-full min-w-0 flex-1">
-                  <input
-                    id="price"
-                    name="price"
-                    inputMode="numeric"
-                    autoComplete="off"
-                    value={free ? "" : price}
-                    onChange={(e) => setPrice(formatDigits(e.target.value))}
-                    disabled={free}
-                    placeholder={priceLoading ? "" : free ? "0" : "45,000"}
-                    aria-busy={priceLoading || undefined}
-                    className={cn(
-                      "size-full bg-transparent outline-none placeholder:text-muted",
-                      priceLoading && "text-transparent caret-transparent",
-                    )}
-                  />
-                  {priceLoading && (
-                    <div aria-hidden="true" className="pointer-events-none absolute inset-0 flex items-center">
-                      <Skeleton className="h-3.5 w-20" />
-                    </div>
-                  )}
-                </div>
+                <input
+                  id="price"
+                  name="price"
+                  inputMode="numeric"
+                  autoComplete="off"
+                  value={free ? "" : price}
+                  onChange={(e) => setPrice(formatDigits(e.target.value))}
+                  disabled={free}
+                  placeholder={free ? "0" : "45,000"}
+                  aria-busy={priceLoading || undefined}
+                  className="h-full min-w-0 flex-1 bg-transparent outline-none placeholder:text-muted"
+                />
+                {priceLoading && <InputProgress />}
               </div>
             </Field>
           </div>
@@ -329,23 +314,19 @@ export function ListingForm({ listingId, initial, initialPhotos = [], maps = { m
 
         <Field label={T.condition} error={err("condition")}>
           <input type="hidden" name="condition" value={condition} />
-          {conditionLoading ? (
-            <div aria-hidden="true" className="flex flex-wrap gap-2">
-              <div className="h-9 w-16 animate-pulse rounded-pill bg-surface" />
-              <div className="h-9 w-16 animate-pulse rounded-pill bg-surface" />
-              <div className="h-9 w-14 animate-pulse rounded-pill bg-surface" />
-              <div className="h-9 w-24 animate-pulse rounded-pill bg-surface" />
-            </div>
-          ) : (
-            <div role="radiogroup" aria-label={T.condition} className="flex flex-wrap gap-2">
-              {(Object.keys(CONDITIONS) as ConditionLevel[]).map((level) => (
-                <Chip key={level} role="radio" aria-checked={condition === level} aria-pressed={undefined} selected={condition === level} onClick={() => setCondition(level)}>
-                  {CONDITIONS[level].label}
-                </Chip>
-              ))}
-            </div>
+          <div role="radiogroup" aria-label={T.condition} aria-busy={conditionLoading || undefined} className="flex flex-wrap gap-2">
+            {(Object.keys(CONDITIONS) as ConditionLevel[]).map((level) => (
+              <Chip key={level} role="radio" aria-checked={condition === level} aria-pressed={undefined} selected={condition === level} onClick={() => setCondition(level)}>
+                {CONDITIONS[level].label}
+              </Chip>
+            ))}
+          </div>
+          {conditionLoading && (
+            <span aria-hidden="true" className="relative block h-0.5 overflow-hidden rounded-pill bg-brand-soft">
+              <span className="block h-full w-2/5 rounded-pill bg-brand motion-safe:animate-indeterminate" />
+            </span>
           )}
-          {condition && !conditionLoading && <p className="type-body-s text-muted">{CONDITIONS[condition].description}</p>}
+          {condition && <p className="type-body-s text-muted">{CONDITIONS[condition].description}</p>}
         </Field>
 
         <Field label={T.description} htmlFor="description" error={err("description")}>
@@ -356,22 +337,11 @@ export function ListingForm({ listingId, initial, initialPhotos = [], maps = { m
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               maxLength={LISTING_LIMITS.descriptionMax}
-              placeholder={descriptionLoading ? "" : T.descriptionPlaceholder}
+              placeholder={T.descriptionPlaceholder}
               aria-busy={descriptionLoading || undefined}
-              className={cn(
-                fieldClass,
-                "h-[120px] resize-y py-3.5 lg:h-[140px]",
-                err("description") ? "border-danger" : "border-line",
-                descriptionLoading && "text-transparent caret-transparent",
-              )}
+              className={cn(fieldClass, "block h-[120px] resize-y py-3.5 lg:h-[140px]", err("description") ? "border-danger" : "border-line")}
             />
-            {descriptionLoading && (
-              <div aria-hidden="true" className="pointer-events-none absolute inset-x-4 top-[18px] flex flex-col gap-2">
-                <Skeleton className="h-3.5 w-11/12" />
-                <Skeleton className="h-3.5 w-4/5" />
-                <Skeleton className="h-3.5 w-3/5" />
-              </div>
-            )}
+            {descriptionLoading && <InputProgress />}
           </div>
         </Field>
       </div>
