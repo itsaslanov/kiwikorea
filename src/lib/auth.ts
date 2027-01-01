@@ -11,9 +11,27 @@ import { socialProviderConfig } from "@/lib/social-providers";
 
 const NO_TOKENS = { accessToken: null, refreshToken: null, idToken: null, accessTokenExpiresAt: null, refreshTokenExpiresAt: null };
 
+const getTrustedOrigins = (): string[] => {
+  const origins = [
+    process.env.BETTER_AUTH_URL,
+    process.env.TRUSTED_ORIGINS,
+  ]
+    .filter(Boolean)
+    .flatMap((value) => value!.split(","))
+    .map((origin) => origin.trim().replace(/\/+$/, ""))
+    .filter(Boolean);
+
+  if (process.env.NODE_ENV !== "production" && process.env.VERCEL_URL) {
+    origins.push(`https://${process.env.VERCEL_URL}`);
+  }
+
+  return Array.from(new Set(origins));
+};
+
 export const auth = betterAuth({
   database: prismaAdapter(prisma, { provider: "postgresql" }),
-
+  baseURL: process.env.BETTER_AUTH_URL,
+  trustedOrigins: getTrustedOrigins(),
   // Our own fields on User, so they show up on session.user.
   user: {
     additionalFields: {
