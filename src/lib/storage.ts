@@ -4,7 +4,7 @@
 //
 // The database stores only the object key (e.g. "listings/<userId>/<uuid>.webp").
 // URLs are built from the key when rendering: publicUrl(key).
-import { DeleteObjectsCommand, HeadObjectCommand, ListObjectsV2Command, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import { DeleteObjectsCommand, GetObjectCommand, HeadObjectCommand, ListObjectsV2Command, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 
 function env(name: string) {
@@ -69,6 +69,18 @@ export async function objectExists(key: string) {
     return true;
   } catch {
     return false;
+  }
+}
+
+/** Read an object on the server (AI photo analysis). Null when it's missing or unreadable. */
+export async function getObject(key: string): Promise<{ bytes: Uint8Array; contentType: string } | null> {
+  try {
+    const res = await s3().send(new GetObjectCommand({ Bucket: bucket(), Key: key }));
+    if (!res.Body) return null;
+    const bytes = await res.Body.transformToByteArray();
+    return { bytes, contentType: res.ContentType ?? "" };
+  } catch {
+    return null;
   }
 }
 

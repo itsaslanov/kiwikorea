@@ -31,6 +31,7 @@ import {
   ShieldCheck,
   ShoppingBag,
   SlidersHorizontal,
+  Sparkles,
   Smartphone,
   Star,
   Sun,
@@ -95,6 +96,8 @@ const icons = {
   sun: Sun,
   moon: Moon,
   monitor: Monitor,
+  // Not in Figma: AI listing assistant on the sell form.
+  sparkles: Sparkles,
 } satisfies Record<string, LucideIcon>;
 
 export type IconName = keyof typeof icons;

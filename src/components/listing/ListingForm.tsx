@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState, useState } from "react";
+import { useActionState, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Chip } from "@/components/ui/Chip";
 import { Icon } from "@/components/ui/Icon";
@@ -12,9 +12,12 @@ import { Switch } from "@/components/ui/Switch";
 import { CITIES, areaLabel, getCity } from "@/constants/areas";
 import { CATEGORIES } from "@/constants/categories";
 import { CONDITIONS, type ConditionLevel } from "@/constants/condition";
+import { LISTING_AI_COPY as AI } from "@/constants/listing-ai";
 import { LISTING_COPY as T, LISTING_LIMITS } from "@/constants/listings";
 import { cn } from "@/lib/cn";
 import { createListing, updateListing } from "@/lib/listings/actions";
+import { suggestListingFromPhotos, type SuggestListingResult } from "@/lib/listings/ai-actions";
+import type { ListingSuggestion } from "@/lib/listings/ai-suggestion";
 import type { ListingField, ListingFormState } from "@/lib/listings/listing-input";
 
 // Sell form, Figma M4 (mobile) + D4 (desktop). Also the edit form (M28 / D25) when given a listingId.
@@ -37,6 +40,15 @@ function Field({ label, htmlFor, error, aside, children }: { label: string; html
   );
 }
 
+// Slim indeterminate progress bar along the bottom inside an input while the AI assistant fills it.
+function InputProgress() {
+  return (
+    <span aria-hidden="true" className="pointer-events-none absolute inset-x-px bottom-px h-0.5 overflow-hidden rounded-b-sm bg-brand-soft">
+      <span className="block h-full w-2/5 rounded-pill bg-brand motion-safe:animate-indeterminate" />
+    </span>
+  );
+}
+
 // "Accept price offers" row: plain 44-high row on mobile (M4), bordered card with a hint on desktop (D4).
 function SwitchRow({ name, label, hint, checked, onChange, disabled }: { name: string; label: string; hint: string; checked: boolean; onChange: (v: boolean) => void; disabled?: boolean }) {
   return (
@@ -55,6 +67,12 @@ const formatDigits = (value: string) => {
   return digits ? Number(digits).toLocaleString("en-US") : "";
 };
 
+type AiFillState =
+  | { status: "idle" }
+  | { status: "loading"; mode: "empty" | "replace" }
+  | { status: "done" }
+  | { status: "error"; error?: string };
+
 type ListingFormProps = {
   /** Edit mode: the listing to update. */
   listingId?: string;
@@ -64,9 +82,11 @@ type ListingFormProps = {
   initialPhotos?: PhotoItem[];
   /** Which Naver features are set up (keys present): map + current location, and place search. */
   maps?: { map: boolean; search: boolean };
+  /** AI auto-fill is on (GEMINI_API_KEY set). New listings only; never runs on the edit form. */
+  aiEnabled?: boolean;
 };
 
-export function ListingForm({ listingId, initial, initialPhotos = [], maps = { map: false, search: false } }: ListingFormProps) {
+export function ListingForm({ listingId, initial, initialPhotos = [], maps = { map: false, search: false }, aiEnabled = false }: ListingFormProps) {
   const isEdit = !!listingId;
   const [state, action, pending] = useActionState<ListingFormState, FormData>(
     isEdit ? updateListing.bind(null, listingId) : createListing,
@@ -75,11 +95,14 @@ export function ListingForm({ listingId, initial, initialPhotos = [], maps = { m
   const v = state.values ?? initial ?? {};
   const err = (f: ListingField) => state.errors?.[f];
 
-  // Controlled bits (they change other parts of the form). Seeded from the last submit after an error.
+  // Controlled bits (they change other parts of the form, or the AI assistant fills them). Seeded from the last submit after an error.
   const [free, setFree] = useState(v.free === "on");
   const [negotiable, setNegotiable] = useState(v.negotiable === "on");
   const [price, setPrice] = useState(v.price ?? "");
   const [condition, setCondition] = useState<ConditionLevel | "">((v.condition as ConditionLevel) ?? "");
+  const [title, setTitle] = useState(v.title ?? "");
+  const [category, setCategory] = useState(v.category ?? "");
+  const [description, setDescription] = useState(v.description ?? "");
   const [city, setCity] = useState(v.city ?? "");
   const [district, setDistrict] = useState(v.district ?? "");
   const districts = getCity(city)?.districts ?? [];
@@ -92,6 +115,82 @@ export function ListingForm({ listingId, initial, initialPhotos = [], maps = { m
   // Photos live here (outside the keyed <form>) so uploads survive a failed submit.
   const [photos, setPhotos] = useState<PhotoItem[]>(initialPhotos);
   const uploading = photos.some((p) => p.status === "uploading");
+  const doneKeys = useMemo(() => photos.flatMap((p) => (p.status === "done" && p.key ? [p.key] : [])), [photos]);
+
+  // AI listing assistant (new listings only): once the first upload batch finishes, the fields fill in by themselves.
+  // An explicit "Fill again" click replaces all five fields; the automatic run never overwrites something the seller typed.
+  const [ai, setAi] = useState<AiFillState>({ status: "idle" });
+  const aiRequest = useRef(0);
+  const aiAutoRan = useRef(false);
+  // Show the loading bar inside the five AI fields: empty fields during the automatic run, all five on "Fill again".
+  const aiLoading = ai.status === "loading";
+  const aiReplace = ai.status === "loading" && ai.mode === "replace";
+  const titleLoading = aiLoading && (aiReplace || !title.trim());
+  const categoryLoading = aiLoading && (aiReplace || !category);
+  const priceLoading = aiLoading && !free && (aiReplace || !price.trim());
+  const conditionLoading = aiLoading && (aiReplace || !condition);
+  const descriptionLoading = aiLoading && (aiReplace || !description.trim());
+  const priceRef = useRef(price);
+  useEffect(() => {
+    priceRef.current = price;
+  }, [price]);
+  useEffect(() => {
+    return () => {
+      aiRequest.current += 1;
+    };
+  }, []);
+
+  const applySuggestion = useCallback((s: ListingSuggestion, mode: "empty" | "replace") => {
+    if (mode === "replace") {
+      setTitle(s.title);
+      if (s.category) setCategory(s.category);
+      setDescription(s.description);
+      if (s.condition) setCondition(s.condition);
+      if (s.price === 0) {
+        setFree(true);
+        setPrice("");
+      } else {
+        setFree(false);
+        setPrice(formatDigits(String(s.price)));
+      }
+      return;
+    }
+    // Automatic fill: keep what the seller already typed, fill only fields that are still empty.
+    setTitle((prev) => (prev.trim() ? prev : s.title));
+    if (s.category) setCategory((prev) => prev || s.category || "");
+    setDescription((prev) => (prev.trim() ? prev : s.description));
+    if (s.condition) setCondition((prev) => prev || s.condition || "");
+    setPrice((prev) => (prev.trim() ? prev : s.price > 0 ? formatDigits(String(s.price)) : ""));
+    if (s.price === 0 && !priceRef.current.trim()) setFree(true);
+  }, []);
+
+  const runAiFill = useCallback(
+    async (keys: string[], mode: "empty" | "replace") => {
+      if (!aiEnabled || keys.length === 0) return;
+      const req = ++aiRequest.current;
+      setAi({ status: "loading", mode });
+      let res: SuggestListingResult;
+      try {
+        res = await suggestListingFromPhotos(keys);
+      } catch {
+        res = { ok: false, error: AI.failed };
+      }
+      if (req !== aiRequest.current) return;
+      if (!res.ok) {
+        setAi({ status: "error", error: res.error });
+        return;
+      }
+      applySuggestion(res.suggestion, mode);
+      setAi({ status: "done" });
+    },
+    [aiEnabled, applySuggestion],
+  );
+
+  useEffect(() => {
+    if (!aiEnabled || isEdit || aiAutoRan.current || uploading || doneKeys.length === 0) return;
+    aiAutoRan.current = true;
+    void runAiFill(doneKeys, "empty");
+  }, [aiEnabled, isEdit, uploading, doneKeys, runAiFill]);
 
   const postButton = (
     <Button type="submit" fullWidth disabled={pending || uploading}>
@@ -108,17 +207,55 @@ export function ListingForm({ listingId, initial, initialPhotos = [], maps = { m
 
         <Field label={T.photos} aside={<span className="type-body-s text-muted">{T.photosHint}</span>}>
           <PhotoPicker items={photos} setItems={setPhotos} error={err("photos")} />
+          {aiEnabled && !isEdit && (
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2" aria-live="polite">
+              {ai.status === "loading" ? (
+                <span role="status" className="type-body-s flex items-center gap-2 text-ink">
+                  <span aria-hidden className="size-4 animate-spin rounded-full border-2 border-line border-t-ink motion-reduce:animate-none" />
+                  {AI.analyzing}
+                </span>
+              ) : ai.status === "error" ? (
+                <span role="alert" className="type-body-s text-danger">{ai.error || AI.failed}</span>
+              ) : ai.status === "done" ? (
+                <span role="status" className="type-body-s flex items-center gap-1.5 text-ink">
+                  <Icon name="sparkles" size={16} className="text-brand" />
+                  {AI.filled}
+                </span>
+              ) : (
+                <span className="type-body-s flex items-center gap-1.5 text-muted">
+                  <Icon name="sparkles" size={16} className="text-brand" />
+                  {AI.idle}
+                </span>
+              )}
+              {ai.status !== "loading" && doneKeys.length > 0 && (
+                <Button
+                  variant="secondary"
+                  size="m"
+                  onClick={() => void runAiFill(doneKeys, "replace")}
+                  disabled={uploading}
+                >
+                  <Icon name="sparkles" size={16} />
+                  {ai.status === "error" ? AI.retry : ai.status === "done" ? AI.refill : AI.fill}
+                </Button>
+              )}
+            </div>
+          )}
         </Field>
 
         <Field label={T.title} htmlFor="title" error={err("title")}>
-          <input
-            id="title"
-            name="title"
-            defaultValue={v.title}
-            maxLength={LISTING_LIMITS.titleMax}
-            placeholder={T.titlePlaceholder}
-            className={cn(fieldClass, err("title") ? "border-danger" : "border-line")}
-          />
+          <div className="relative">
+            <input
+              id="title"
+              name="title"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              maxLength={LISTING_LIMITS.titleMax}
+              placeholder={T.titlePlaceholder}
+              aria-busy={titleLoading || undefined}
+              className={cn(fieldClass, "block", err("title") ? "border-danger" : "border-line")}
+            />
+            {titleLoading && <InputProgress />}
+          </div>
         </Field>
 
         <div className="flex flex-col gap-6 lg:flex-row lg:gap-4">
@@ -128,8 +265,10 @@ export function ListingForm({ listingId, initial, initialPhotos = [], maps = { m
                 <select
                   id="category"
                   name="category"
-                  defaultValue={v.category ?? ""}
-                  className={cn(fieldClass, "appearance-none pr-10", err("category") ? "border-danger" : "border-line")}
+                  value={category}
+                  onChange={(e) => setCategory(e.target.value)}
+                  aria-busy={categoryLoading || undefined}
+                  className={cn(fieldClass, "block appearance-none pr-10", err("category") ? "border-danger" : "border-line")}
                 >
                   <option value="" disabled>
                     {T.categoryPlaceholder}
@@ -141,13 +280,14 @@ export function ListingForm({ listingId, initial, initialPhotos = [], maps = { m
                   ))}
                 </select>
                 <Icon name="chevron-down" size={20} className="pointer-events-none absolute top-1/2 right-4 -translate-y-1/2 text-ink" />
+                {categoryLoading && <InputProgress />}
               </div>
             </Field>
           </div>
 
           <div className="flex-1">
             <Field label={T.price} htmlFor="price" error={err("price")}>
-              <div className={cn(fieldClass, "flex items-center gap-2 focus-within:border-ink-strong", err("price") ? "border-danger" : "border-line", free && "opacity-50")}>
+              <div className={cn(fieldClass, "relative flex items-center gap-2 focus-within:border-ink-strong", err("price") ? "border-danger" : "border-line", free && "opacity-50")}>
                 <span className="type-label-m text-muted">₩</span>
                 <input
                   id="price"
@@ -158,8 +298,10 @@ export function ListingForm({ listingId, initial, initialPhotos = [], maps = { m
                   onChange={(e) => setPrice(formatDigits(e.target.value))}
                   disabled={free}
                   placeholder={free ? "0" : "45,000"}
+                  aria-busy={priceLoading || undefined}
                   className="h-full min-w-0 flex-1 bg-transparent outline-none placeholder:text-muted"
                 />
+                {priceLoading && <InputProgress />}
               </div>
             </Field>
           </div>
@@ -172,25 +314,35 @@ export function ListingForm({ listingId, initial, initialPhotos = [], maps = { m
 
         <Field label={T.condition} error={err("condition")}>
           <input type="hidden" name="condition" value={condition} />
-          <div role="radiogroup" aria-label={T.condition} className="flex flex-wrap gap-2">
+          <div role="radiogroup" aria-label={T.condition} aria-busy={conditionLoading || undefined} className="flex flex-wrap gap-2">
             {(Object.keys(CONDITIONS) as ConditionLevel[]).map((level) => (
               <Chip key={level} role="radio" aria-checked={condition === level} aria-pressed={undefined} selected={condition === level} onClick={() => setCondition(level)}>
                 {CONDITIONS[level].label}
               </Chip>
             ))}
           </div>
+          {conditionLoading && (
+            <span aria-hidden="true" className="relative block h-0.5 overflow-hidden rounded-pill bg-brand-soft">
+              <span className="block h-full w-2/5 rounded-pill bg-brand motion-safe:animate-indeterminate" />
+            </span>
+          )}
           {condition && <p className="type-body-s text-muted">{CONDITIONS[condition].description}</p>}
         </Field>
 
         <Field label={T.description} htmlFor="description" error={err("description")}>
-          <textarea
-            id="description"
-            name="description"
-            defaultValue={v.description}
-            maxLength={LISTING_LIMITS.descriptionMax}
-            placeholder={T.descriptionPlaceholder}
-            className={cn(fieldClass, "h-[120px] resize-y py-3.5 lg:h-[140px]", err("description") ? "border-danger" : "border-line")}
-          />
+          <div className="relative">
+            <textarea
+              id="description"
+              name="description"
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              maxLength={LISTING_LIMITS.descriptionMax}
+              placeholder={T.descriptionPlaceholder}
+              aria-busy={descriptionLoading || undefined}
+              className={cn(fieldClass, "block h-[120px] resize-y py-3.5 lg:h-[140px]", err("description") ? "border-danger" : "border-line")}
+            />
+            {descriptionLoading && <InputProgress />}
+          </div>
         </Field>
       </div>
 
