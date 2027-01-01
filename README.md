@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="https://test.oaziz.cc"><strong>Live: test.oaziz.cc</strong></a>
+  <a href="https://kiwikorea.com"><strong>Live: Kiwikorea.com</strong></a>
 </p>
 
 ---
